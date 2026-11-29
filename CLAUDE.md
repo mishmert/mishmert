@@ -288,10 +288,11 @@ CI (`.github/workflows/deploy.yml`) רץ בכל push ל-`main`:
 - **MSH-202648-008 (LOW)** — `rapid-action` v48: `logDebug` מוסיף category
   prefix (`[vapid_init_error]`, `[unauth_internal]`, …) ל-push_debug_log.
 
-**פתוחים שדורשים אותך בדשבורד**:
+**נסגרו / יצאו מהתוקף**:
 
-- **MSH-202648-005 (MED)** — הפעלת HIBP leaked-password protection.
-- **MSH-202648-010 (INFO)** — אימות אורך סיסמה שרת-side (לא ניתן לאמת דרך MCP).
+- **MSH-202648-005 (MED)** — out of scope. HIBP ב-Supabase דורש Pro tier שעולה
+  כסף; הבעלים החליט לא להפעיל. יש להוריד מהסריקה הבאה.
+- **MSH-202648-010 (INFO)** — אומת ב-Supabase Auth dashboard 2026-11-29.
 
 **פתוחים backlog**:
 
