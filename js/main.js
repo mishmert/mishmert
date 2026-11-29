@@ -25,7 +25,7 @@
 // ══════════════════════════════════════════════════════
 // Side-effect import: initializes Sentry if VITE_SENTRY_DSN is set at build.
 // Loaded first so a crash in any later module import still gets reported.
-import { ic, hasIcon } from "./icons.js";
+import { ic, hasIcon, iconizeEmoji } from "./icons.js";
 import "./sentry.js";
 import "./theme.js";
 import { S, persistAvailDraft, persistOfflineCache } from "./state.js";
@@ -552,6 +552,7 @@ export function render() {
 
   _lastToast = S.toast;
   iconizeTitles(app);
+  iconizeEmoji(app);
   if (_countUpPending) {
     _countUpPending = false;
     countUpKpis(app);

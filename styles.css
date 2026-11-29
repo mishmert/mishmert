@@ -4081,3 +4081,25 @@ input.fi[type="time"] {
   display: flex;
   align-items: center;
 }
+
+/* Inline emoji replaced by line icons (iconizeEmoji in js/icons.js) */
+svg.ei {
+  display: inline-block;
+  width: 1.1em;
+  height: 1.1em;
+  vertical-align: -0.18em;
+  stroke-width: 2.1;
+  flex-shrink: 0;
+}
+svg.ei.lu-circle-check {
+  color: #10b981;
+}
+svg.ei.lu-circle-x,
+svg.ei.lu-octagon-x,
+svg.ei.lu-siren,
+svg.ei.lu-trash-2 {
+  color: #ef4444;
+}
+svg.ei.lu-triangle-alert {
+  color: #f59e0b;
+}
