@@ -3,13 +3,15 @@
   "engagement": "2026-W48",
   "project_id": "zszlqoisokjgvplrcbic",
   "generated_at": "2026-11-29T03:35:00Z",
+  "revised_at": "2026-11-29T01:50:00Z",
+  "revision_note": "r2 — MSH-202648-005 (HIBP) moved to accepted_risks per owner decision 2026-11-29. Open counts updated.",
   "summary": {
     "critical": 0,
     "high": 0,
-    "medium": 3,
+    "medium": 2,
     "low": 6,
     "info": 3,
-    "total": 12
+    "total": 11
   },
   "posture_grade": "B-",
   "posture_delta_from_prior": "+1 (C+ → B-)",
@@ -26,17 +28,6 @@
       "status": "open_unverified",
       "fingerprint": "d4b3:headers:default_github_pages",
       "carryover_of": "MSH-202646-002"
-    },
-    {
-      "id": "MSH-202648-005",
-      "title": "Supabase Auth leaked-password protection (HIBP) still disabled",
-      "severity": "MEDIUM",
-      "cvss_score": 4.7,
-      "cvss_vector": "AV:N/AC:L/PR:N/UI:R/S:U/C:L/I:L/A:N",
-      "cwe": ["CWE-521"],
-      "status": "open",
-      "fingerprint": "b411:hibp:off",
-      "carryover_of": "MSH-202646-005"
     },
     {
       "id": "MSH-202648-003",
@@ -144,6 +135,21 @@
       "status": "informational",
       "fingerprint": "env:egress_policy:live_blocked",
       "carryover_of": "MSH-202646-013"
+    }
+  ],
+  "accepted_risks": [
+    {
+      "fingerprint": "b411:hibp:off",
+      "historical_ids": ["MSH-202646-005", "MSH-202647-009", "MSH-202648-005"],
+      "title": "Supabase Auth HIBP leaked-password protection disabled",
+      "would_be_severity": "MEDIUM",
+      "would_be_cvss": 4.7,
+      "accepted_by": "Raz Barhum (owner)",
+      "accepted_at": "2026-11-29",
+      "reason": "Paid Supabase add-on; cost does not justify the risk at current tenant size.",
+      "compensating_controls": "Password minimum length (server), MFA enforced for 3/3 admins (0 in grace).",
+      "re_opens_if": "Tenant grows materially (>50 users or multi-business); paywall removed; credential-stuffing observed in audit_log; owner reverses decision.",
+      "reference": "security/accepted-risks.md"
     }
   ],
   "resolved_since_last_week": [

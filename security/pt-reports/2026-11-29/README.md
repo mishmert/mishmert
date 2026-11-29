@@ -1,19 +1,24 @@
 # Weekly PT Report — 2026-11-29 (Engagement 2026-W48)
 
-**Executive summary.** 12 open findings (0 Critical, 0 High, 3 Medium, 6 Low, 3 Info) vs. last week's 13. Two findings fully resolved since 2026-11-25: the legacy Supabase anon JWT is now disabled (`MSH-202646-004` closed) and all 3 production admins now have verified MFA factors — zero in grace, zero without a factor (`MSH-202646-012` closed). No Critical/High open.
+**Executive summary.** 11 open findings (0 Critical, 0 High, 2 Medium, 6 Low, 3 Info) vs. last week's 13. Two findings fully resolved since 2026-11-25: the legacy Supabase anon JWT is now disabled (`MSH-202646-004` closed) and all 3 production admins now have verified MFA factors — zero in grace, zero without a factor (`MSH-202646-012` closed). One additional item (HIBP leaked-password protection) moved to **accepted risks** per owner decision — see `security/accepted-risks.md`. No Critical/High open.
 
 ## Posture: **B−** (was **C+** last week)
 
-A grade improvement. Last week's single open HIGH (`MSH-202646-001`) is still closed at the trigger level AND now reinforced operationally — every admin has MFA, so no one is relying on the grace window that the HIGH exploited. The remaining items are three Mediums (one carryover CORS wildcard, one HIBP toggle, one newly-identified TRUNCATE grant surface) and six Lows.
+A grade improvement. Last week's single open HIGH (`MSH-202646-001`) is still closed at the trigger level AND now reinforced operationally — every admin has MFA, so no one is relying on the grace window that the HIGH exploited. The remaining open items are two Mediums (one carryover CORS wildcard, one newly-identified TRUNCATE grant surface) and six Lows.
 
 ## Highest severity open
 
 | ID                    | Sev  | CVSS | Title                                                                                                 | Fix in |
 | --------------------- | ---- | ---- | ----------------------------------------------------------------------------------------------------- | ------ |
 | `MSH-202648-002`      | MED  | 5.9  | No HTTP security response headers (unverified live — egress blocked)                                  | 30d    |
-| `MSH-202648-005`      | MED  | 4.7  | Supabase Auth leaked-password protection (HIBP) still disabled                                        | 30d    |
 | `MSH-202648-003`      | MED  | 4.3  | Live `admin---reset---mfa` v4 still uses CORS `*`; hardened sibling v3 exists but isn't called        | 30d    |
 | `MSH-202648-NEW-01`   | MED  | 4.0  | `anon`/`authenticated` hold TRUNCATE on all `public.*` tables (defense-in-depth; not yet exploitable) | 30d    |
+
+## Accepted risks (not counted above)
+
+| Fingerprint      | Was ID              | Would-be sev | Accepted by  | Date       | Reason                     |
+| ---------------- | ------------------- | ------------ | ------------ | ---------- | -------------------------- |
+| `b411:hibp:off`  | `MSH-202648-005`   | MED (4.7)    | Raz (owner)  | 2026-11-29 | Paid Supabase add-on; cost does not justify the risk at current tenant size. Future PT runs **must** consult `security/accepted-risks.md` and classify matching fingerprints as `accepted_risks`, not `findings`. |
 
 ## Engagement constraint this week (unchanged)
 
@@ -28,6 +33,10 @@ Live DAST against `mishmert.com` could not run — the scheduled-task execution 
 
 - `MSH-202646-004` — legacy Supabase anon JWT key verified disabled (`get_publishable_keys` → `disabled:true`)
 - `MSH-202646-012` — all 3 admins have verified MFA factors (0 in grace, 0 without factor; was 4/4 last week)
+
+## Accepted this week (1, owner decision)
+
+- `MSH-202648-005` — HIBP leaked-password protection. Owner declined (cost); recorded in `security/accepted-risks.md`. Will not appear in open findings in future PT runs unless the re-open conditions in that file are triggered.
 
 ## New this week (3)
 
