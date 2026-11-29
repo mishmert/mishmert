@@ -14,6 +14,7 @@
 // ══════════════════════════════════════════════════════
 "use strict";
 
+import { ic } from "./icons.js";
 import { S } from "./state.js";
 import { render } from "./main.js";
 export const $ = (id) => document.getElementById(id);
@@ -360,7 +361,7 @@ export function israelYear() {
 export function pageHero(o) {
   const c = o.accent || "#6366F1";
   return e("div", { class: "eh-phero", style: `--ph-c:${c};--ph-glow:${c}59` }, [
-    e("div", { class: "eh-phero-icon" }, o.icon),
+    e("div", { class: "eh-phero-icon" }, [ic(o.icon, 24)]),
     e("div", { class: "eh-phero-text" }, [
       e("div", { class: "eh-phero-title" }, o.title),
       o.sub ? e("div", { class: "eh-phero-sub" }, o.sub) : null,
@@ -376,7 +377,7 @@ export function pageHero(o) {
  */
 export function pageTitle(icon, title, accent) {
   return e("div", { class: "ph-title", style: `--ph-c:${accent}` }, [
-    e("div", { class: "eh-phero-icon" }, icon),
+    e("div", { class: "eh-phero-icon" }, [ic(icon, 24)]),
     e("div", { class: "eh-phero-title" }, title),
   ]);
 }

@@ -29,6 +29,7 @@
 // ── HEADER ──
 "use strict";
 
+import { ic } from "./icons.js";
 import { S } from "./state.js";
 import {
   _blockPresetBase,
@@ -211,7 +212,7 @@ export function viewHeader() {
               t.badge > 0
                 ? e("span", { class: "badge " + (t.badgeClass || "") }, String(t.badge))
                 : null,
-              e("span", { style: "font-size:15px;line-height:1" }, t.icon),
+              e("span", { class: "nav-ic" }, ic(t.icon, 18)),
               e("span", { class: "nav-label" }, t.label),
             ]
           )
@@ -301,7 +302,7 @@ export function viewHeader() {
               render();
             },
           },
-          document.documentElement.dataset.theme === "light" ? "🌙" : "☀️"
+          ic(document.documentElement.dataset.theme === "light" ? "moon" : "sun", 17)
         ),
         btn("btn-logout", "יציאה", handleLogout),
       ]),
@@ -382,7 +383,7 @@ export function viewHome() {
       div(
         "kpi",
         [
-          div("kpi-icon", [k.icon]),
+          div("kpi-icon", [ic(k.icon, 20)]),
           e(
             "div",
             {
@@ -400,7 +401,9 @@ export function viewHome() {
         ],
         {
           style:
-            "--kpi-glow:rgba(" +
+            "--kpi-c:" +
+            k.color +
+            ";--kpi-glow:rgba(" +
             r +
             "," +
             g +
@@ -814,21 +817,28 @@ export function viewHome() {
   // Quick nav
   const quick = div("quick-grid");
   [
-    { icon: "📅", lbl: "סידור עבודה", sub: "שיבוץ השבוע", v: "schedule" },
-    { icon: "👥", lbl: "עובדים", sub: `${S.employees.length} עובדים`, v: "employees" },
-    { icon: "🌴", lbl: "חופשות", sub: `${pendingVacs} ממתינות`, v: "vacations" },
+    { icon: "📅", lbl: "סידור עבודה", sub: "שיבוץ השבוע", v: "schedule", c: "#3B82F6" },
+    {
+      icon: "👥",
+      lbl: "עובדים",
+      sub: `${S.employees.length} עובדים`,
+      v: "employees",
+      c: "#6366F1",
+    },
+    { icon: "🌴", lbl: "חופשות", sub: `${pendingVacs} ממתינות`, v: "vacations", c: "#F59E0B" },
   ].forEach((it) =>
     quick.appendChild(
       e(
         "button",
         {
           class: "quick-btn",
+          style: "--q-c:" + it.c,
           onclick: () => {
             S.view = it.v;
             render();
           },
         },
-        [div("q-icon", [it.icon]), div("q-label", [it.lbl]), div("q-sub", [it.sub])]
+        [div("q-icon", [ic(it.icon, 22)]), div("q-label", [it.lbl]), div("q-sub", [it.sub])]
       )
     )
   );

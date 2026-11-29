@@ -22,6 +22,7 @@
 // ══════════════════════════════════════════════════════
 "use strict";
 
+import { ic } from "./icons.js";
 import {
   btn,
   div,
@@ -1772,7 +1773,11 @@ function applySettingsTabs(wrap) {
             render();
           },
         },
-        [t.label, e("span", { class: "st-count" }, String(counts[t.id]))]
+        [
+          ic(t.label.split(" ")[0], 16),
+          t.label.split(" ").slice(1).join(" "),
+          e("span", { class: "st-count" }, String(counts[t.id])),
+        ]
       )
     )
   );

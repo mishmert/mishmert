@@ -16,6 +16,7 @@
 // The calendar-reminder preference that used to sit at the top of this screen
 // now lives in the employee settings view (views-secondary.js).
 
+import { ic } from "./icons.js";
 import { S } from "./state.js";
 import { sb } from "./sb.js";
 import { render } from "./main.js";
@@ -244,7 +245,7 @@ function kpiGrid(items) {
       div(
         "kpi",
         [
-          div("kpi-icon", [k.icon]),
+          div("kpi-icon", [ic(k.icon, 20)]),
           e(
             "div",
             {
@@ -256,7 +257,7 @@ function kpiGrid(items) {
           div("kpi-lbl", [k.lbl]),
         ],
         {
-          style: `--kpi-glow:rgba(${r},${g},${b},0.22);--kpi-accent:rgba(${r},${g},${b},0.7);border-color:rgba(${r},${g},${b},0.2)`,
+          style: `--kpi-c:${k.color};--kpi-glow:rgba(${r},${g},${b},0.22);--kpi-accent:rgba(${r},${g},${b},0.7);border-color:rgba(${r},${g},${b},0.2)`,
         }
       )
     );
@@ -375,16 +376,16 @@ function quickActions() {
   const dlTime = (S.business?.deadline_time || "").slice(0, 5);
   const dlSub = dlDay != null ? `עד יום ${DAY_SHORT[dlDay]} ${dlTime}` : "לשבוע הבא";
   const items = [
-    { icon: "🚫", lbl: "הגשת חסימות", sub: dlSub, tab: "avail" },
-    { icon: "🔄", lbl: "חילוף משמרת", sub: "בקשה מעמית", tab: "swaps_emp" },
-    { icon: "🌴", lbl: "בקשת היעדרות", sub: "חופש / מילואים", tab: "vacation" },
-    { icon: "📆", lbl: "החודש שלי", sub: "שעות וסיכום", tab: "mymonth" },
+    { icon: "🚫", lbl: "הגשת חסימות", sub: dlSub, tab: "avail", c: "#EF4444" },
+    { icon: "🔄", lbl: "חילוף משמרת", sub: "בקשה מעמית", tab: "swaps_emp", c: "#06B6D4" },
+    { icon: "🌴", lbl: "בקשת היעדרות", sub: "חופש / מילואים", tab: "vacation", c: "#10B981" },
+    { icon: "📆", lbl: "החודש שלי", sub: "שעות וסיכום", tab: "mymonth", c: "#8B5CF6" },
   ];
   return div(
     "quick-grid eh-quick",
     items.map((it) =>
-      e("button", { class: "quick-btn", onclick: () => goTab(it.tab) }, [
-        div("q-icon", [it.icon]),
+      e("button", { class: "quick-btn", style: "--q-c:" + it.c, onclick: () => goTab(it.tab) }, [
+        div("q-icon", [ic(it.icon, 22)]),
         div("q-label", [it.lbl]),
         div("q-sub", [it.sub]),
       ])

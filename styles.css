@@ -3912,3 +3912,63 @@ input.fi[type="time"] {
     font-size: 13px !important;
   }
 }
+
+/* ── Lucide line icons (js/icons.js) ── */
+.lu {
+  display: block;
+  flex-shrink: 0;
+}
+.nav-ic,
+.bn-ic {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 0;
+}
+.nav-btn .lu {
+  stroke-width: 1.9;
+}
+.mobile-bottom-nav .lu {
+  stroke-width: 1.8;
+}
+.kpi-icon:has(.lu),
+.q-icon:has(.lu) {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  filter: none;
+  color: var(--kpi-c, var(--q-c, #6366f1));
+  background: rgba(var(--rgb-text2), 0.1);
+  background: color-mix(in srgb, var(--kpi-c, var(--q-c, #6366f1)) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--kpi-c, var(--q-c, #6366f1)) 35%, transparent);
+}
+.q-icon:has(.lu) {
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+  color: var(--q-c, #6366f1);
+  background: color-mix(in srgb, var(--q-c, #6366f1) 14%, transparent);
+  border-color: color-mix(in srgb, var(--q-c, #6366f1) 35%, transparent);
+  transition: transform 0.25s var(--ease-out);
+}
+.quick-btn:hover .q-icon:has(.lu) {
+  transform: scale(1.08) rotate(-4deg);
+}
+.eh-phero-icon {
+  color: var(--ph-c);
+}
+.eh-phero-icon .lu {
+  stroke-width: 1.8;
+}
+.theme-toggle {
+  color: var(--c-text2);
+}
+.theme-toggle:hover {
+  color: var(--c-text);
+}
+.st-tab .lu {
+  opacity: 0.9;
+}

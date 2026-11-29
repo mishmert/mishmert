@@ -25,6 +25,7 @@
 // ══════════════════════════════════════════════════════
 // Side-effect import: initializes Sentry if VITE_SENTRY_DSN is set at build.
 // Loaded first so a crash in any later module import still gets reported.
+import { ic } from "./icons.js";
 import "./sentry.js";
 import "./theme.js";
 import { S, persistAvailDraft, persistOfflineCache } from "./state.js";
@@ -360,7 +361,7 @@ export function render() {
                 String(t.badge)
               )
             : null,
-          e("span", { style: "font-size:22px;line-height:1" }, t.icon),
+          e("span", { class: "bn-ic" }, ic(t.icon, 22)),
           e(
             "span",
             { style: `font-size:10px;font-weight:${isActive ? "700" : "500"};margin-top:1px` },
