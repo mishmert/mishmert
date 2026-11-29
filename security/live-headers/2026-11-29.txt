@@ -1,0 +1,130 @@
+# mishmert.com live evidence — captured 2026-11-29T05:38:38Z
+# Source: GitHub Actions runner (ubuntu-latest). Public internet egress.
+# Consumers: the Sunday PT scanner reads the newest file under
+#            security/live-headers/ as proof that the Cloudflare-served
+#            security headers and the Resend DKIM / SPF records are
+#            actually live, overriding its 'unverified' default for
+#            MSH-202648-002 and MSH-202648-013.
+
+## HEAD https://mishmert.com/
+HTTP/2 200 
+date: Sun, 29 Nov 2026 05:38:38 GMT
+content-type: text/html; charset=utf-8
+server: cloudflare
+last-modified: Sun, 29 Nov 2026 04:47:36 GMT
+access-control-allow-origin: *
+strict-transport-security: Strict-Transport-Security: max-age=63072000; includeSubDomains; preload Content-Security-Policy: default-src 'self'; script-src 'self' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://cdn.jsdelivr.net; connect-src 'self' https://zszlqoisokjgvplrcbic.supabase.co wss://zszlqoisokjgvplrcbic.supabase.co; frame-ancestors 'none'; base-uri 'self'; form-action 'self' X-Frame-Options: DENY X-Content-Type-Options: nosniff Referrer-Policy: strict-origin-when-cross-origin Permissions-Policy: camera=(), microphone=(), geolocation=()
+referrer-policy: strict-origin-when-cross-origin
+expires: Sun, 29 Nov 2026 05:48:38 GMT
+cache-control: max-age=600
+x-proxy-cache: MISS
+x-github-request-id: FD8C:20ACB:55367B:5DE0F1:6B0BBA5E
+x-github-edge-region: westus3
+x-content-type-options: nosniff
+age: 0
+via: 1.1 varnish
+x-served-by: cache-bur-kbur8200167-BUR
+x-cache: MISS
+x-cache-hits: 0
+x-timer: S1795930719.754499,VS0,VE98
+vary: Accept-Encoding
+x-fastly-request-id: 62130bf364d0e6cc21208ed0f84fe4a1897aa52a
+x-frame-options: DENY
+cf-cache-status: DYNAMIC
+report-to: {"group":"cf-nel","max_age":604800,"endpoints":[{"url":"https://a.nel.cloudflare.com/report/v4?s=ziJjMYmMOq2udmIE3u%2FlYl%2BwT9yDtcVJhrdSO9OCtlbwNU5GRzS2QILOnJ4%2F%2FEpZyDKO8Rqog419M7bz64wqY%2FRequYF6QIMJevT91xIcBb%2BowKc1KqvgnJgTrUGJJg%3D"}]}
+nel: {"report_to":"cf-nel","success_fraction":0.0,"max_age":604800}
+content-security-policy: connect-src 'self' https://zszlqoisokjgvplrcbic.supabase.co wss://zszlqoisokjgvplrcbic.supabase.co https://fonts.googleapis.com https://fonts.gstatic.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://static.cloudflareinsights.com https://*.ingest.sentry.io https://*.ingest.de.sentry.io
+permissions-policy: camera=(), microphone=(), geolocation=()
+cf-ray: a61f446ffc093033-LAX
+alt-svc: h3=":443"; ma=86400
+
+
+## HEAD https://mishmert.com/index.html
+HTTP/2 200 
+date: Sun, 29 Nov 2026 05:38:39 GMT
+content-type: text/html; charset=utf-8
+server: cloudflare
+last-modified: Sun, 29 Nov 2026 04:47:36 GMT
+access-control-allow-origin: *
+strict-transport-security: Strict-Transport-Security: max-age=63072000; includeSubDomains; preload Content-Security-Policy: default-src 'self'; script-src 'self' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://cdn.jsdelivr.net; connect-src 'self' https://zszlqoisokjgvplrcbic.supabase.co wss://zszlqoisokjgvplrcbic.supabase.co; frame-ancestors 'none'; base-uri 'self'; form-action 'self' X-Frame-Options: DENY X-Content-Type-Options: nosniff Referrer-Policy: strict-origin-when-cross-origin Permissions-Policy: camera=(), microphone=(), geolocation=()
+referrer-policy: strict-origin-when-cross-origin
+expires: Sun, 29 Nov 2026 05:48:38 GMT
+cache-control: max-age=600
+x-proxy-cache: MISS
+x-github-request-id: 7A7A:3AEDF:560025:5EB3C6:6B0BBA5E
+x-github-edge-region: westus3
+x-content-type-options: nosniff
+age: 0
+via: 1.1 varnish
+x-served-by: cache-lax-kwhp1940083-LAX
+x-cache: MISS
+x-cache-hits: 0
+x-timer: S1795930719.922576,VS0,VE91
+vary: Accept-Encoding
+x-fastly-request-id: b40047d2f968386e9d8c4eadb2ea3e8ed4d1954a
+x-frame-options: DENY
+cf-cache-status: DYNAMIC
+report-to: {"group":"cf-nel","max_age":604800,"endpoints":[{"url":"https://a.nel.cloudflare.com/report/v4?s=QagY720TkhGXakSw5punoH%2Fb4Ug%2F8j0Rzj6xMsNuWrj4OejHSwJ0GCXS8y%2BoZJehZBTOSAs03CVzV1ccI7jH3fabhYqEsxrr%2B2Rk9N0w7DBXLBTsg3yt7OpuPf2uWgw%3D"}]}
+nel: {"report_to":"cf-nel","success_fraction":0.0,"max_age":604800}
+content-security-policy: connect-src 'self' https://zszlqoisokjgvplrcbic.supabase.co wss://zszlqoisokjgvplrcbic.supabase.co https://fonts.googleapis.com https://fonts.gstatic.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://static.cloudflareinsights.com https://*.ingest.sentry.io https://*.ingest.de.sentry.io
+permissions-policy: camera=(), microphone=(), geolocation=()
+cf-ray: a61f44712998a158-LAX
+alt-svc: h3=":443"; ma=86400
+
+
+## HEAD https://www.mishmert.com/
+HTTP/2 301 
+date: Sun, 29 Nov 2026 05:38:39 GMT
+content-type: text/html
+location: https://mishmert.com/
+server: cloudflare
+x-github-request-id: 7A5C:1E9B6E:54B749:5D6525:6B0BBA5E
+x-github-edge-region: westus3
+accept-ranges: bytes
+age: 0
+via: 1.1 varnish
+x-served-by: cache-lax-kwhp1940115-LAX
+x-cache: MISS
+x-cache-hits: 0
+x-timer: S1795930719.172899,VS0,VE76
+vary: Accept-Encoding
+x-fastly-request-id: 6b8adafea3b3ebf64ea27776a2171acba578b22a
+cf-cache-status: DYNAMIC
+report-to: {"group":"cf-nel","max_age":604800,"endpoints":[{"url":"https://a.nel.cloudflare.com/report/v4?s=Ctn4YwJTF5RV2vDjHKLSdWXvrytQt%2FDIaewkUvziJtIMb5wuuotc2jX76o5jXHE3I9Qc%2Fa8auQjBSvUJxLyeYu2I0lQR6ibbh%2BLC82EnHMorfs3zCsKCTFawzB0DNoLEh9yI"}]}
+nel: {"report_to":"cf-nel","success_fraction":0.0,"max_age":604800}
+content-security-policy: connect-src 'self' https://zszlqoisokjgvplrcbic.supabase.co wss://zszlqoisokjgvplrcbic.supabase.co https://fonts.googleapis.com https://fonts.gstatic.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://static.cloudflareinsights.com https://*.ingest.sentry.io https://*.ingest.de.sentry.io
+permissions-policy: camera=(), microphone=(), geolocation=()
+referrer-policy: strict-origin-when-cross-origin
+strict-transport-security: Strict-Transport-Security: max-age=63072000; includeSubDomains; preload Content-Security-Policy: default-src 'self'; script-src 'self' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://cdn.jsdelivr.net; connect-src 'self' https://zszlqoisokjgvplrcbic.supabase.co wss://zszlqoisokjgvplrcbic.supabase.co; frame-ancestors 'none'; base-uri 'self'; form-action 'self' X-Frame-Options: DENY X-Content-Type-Options: nosniff Referrer-Policy: strict-origin-when-cross-origin Permissions-Policy: camera=(), microphone=(), geolocation=()
+x-content-type-options: nosniff
+x-frame-options: DENY
+cf-ray: a61f4472abb13777-LAX
+alt-svc: h3=":443"; ma=86400
+
+
+## TLS summary
+subject=CN=mishmert.com
+issuer=C=US, O=Let's Encrypt, CN=YE2
+notBefore=Nov 24 08:28:34 2026 GMT
+notAfter=Feb 22 08:28:33 2027 GMT
+
+## DNS — SPF (TXT @)
+
+## DNS — DMARC (TXT _dmarc)
+"v=DMARC1; p=none;"
+
+## DNS — Resend DKIM (TXT resend._domainkey)
+"p=MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQDBdz6nY+Z7/ifAvwbDp72rPiW5cIsNCACoAdUl1HqZwRAs1LKrYBFbH+vLD1FNSKDWWqpn24JjfN+9yZbzVB/Th64D4SbxxLJSPUAoEnN2/dQzSZlxr5e09aaRQxz4RrkE3jRjQnXnuvIfTfCXxJJHQpqKLPFQd2sLGi1vsT3zIQIDAQAB"
+
+## DNS — Resend SPF CNAMEs (send / rsend)
+send.forge.rmta.net.
+rsend.forge.rmta.net.
+
+## DNS — MX
+10 receive.forge.rmta.net.
+
+## DNS — NS
+dawn.ns.cloudflare.com.
+brady.ns.cloudflare.com.
+
+## CAA
