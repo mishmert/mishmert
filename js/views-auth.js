@@ -67,10 +67,10 @@ export function viewLogin() {
 
   card.appendChild(
     div("logo-box", [
-      e("div", { class: "logo-icon" }, "📅"),
+      e("img", { class: "logo-img", src: "icon-192x192.png", alt: "משמרת" }),
       e("div", {}, [
-        e("div", { class: "logo-name" }, "ניהול משמרות"),
-        e("div", { class: "logo-sub" }, "מערכת ניהול משמרות קלה ושקופה"),
+        e("div", { class: "logo-name" }, "משמרת"),
+        e("div", { class: "logo-sub" }, "ניהול משמרות חכם לצוותים"),
       ]),
     ])
   );
@@ -162,7 +162,7 @@ export function viewLogin() {
           "div",
           {
             style:
-              "background:#3B82F622;border:1px solid #3B82F644;border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:12px;color:#93C5FD",
+              "background:#3B82F622;border:1px solid #3B82F644;border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:12px;color:var(--t-blue2)",
           },
           "📝 " + S.pendingBizInvite.note
         )
@@ -194,7 +194,7 @@ export function viewLogin() {
         "div",
         {
           style:
-            "background:rgba(59,130,246,0.08);border:1px solid rgba(59,130,246,0.2);border-radius:12px;padding:12px 14px;margin-top:14px;font-size:12px;color:#93C5FD;line-height:1.6;display:flex;align-items:flex-start;gap:8px",
+            "background:rgba(59,130,246,0.08);border:1px solid rgba(59,130,246,0.2);border-radius:12px;padding:12px 14px;margin-top:14px;font-size:12px;color:var(--t-blue2);line-height:1.6;display:flex;align-items:flex-start;gap:8px",
         },
         [
           e("span", { style: "font-size:16px;flex-shrink:0" }, "🔒"),
@@ -206,7 +206,7 @@ export function viewLogin() {
             ),
             e(
               "div",
-              { style: "color:#94A3B8;font-size:11px" },
+              { style: "color:var(--c-text2);font-size:11px" },
               "בכניסה הראשונה — אשר שמירת סיסמה בהודעה של הדפדפן. מהכניסה הבאה — תוכל להיכנס בלחיצה אחת עם זיהוי הפנים."
             ),
           ]),
@@ -243,7 +243,7 @@ export function viewLogin() {
                 });
               }
             },
-            style: "color:#94A3B8;font-size:13px",
+            style: "color:var(--c-text2);font-size:13px",
           },
           "שכחתי סיסמה"
         ),
@@ -256,8 +256,46 @@ export function viewLogin() {
     // Don't show switch links during invite/registration flows — both require a valid token
   }
   // Note: regular employees can no longer sign up directly - they must receive an invitation
+  wrap.appendChild(e("div", { class: "login-blob2" }));
+  wrap.appendChild(loginBrandPanel());
   wrap.appendChild(card);
   return wrap;
+}
+
+// Desktop-only brand panel beside the login card (hidden under 960px).
+// Purely decorative: a headline, three feature lines and a floating sample
+// "next shift" card so first-time users see what the app does.
+function loginBrandPanel() {
+  const feat = (icon, title, sub) =>
+    e("div", { class: "lb-feat" }, [
+      e("div", { class: "lb-feat-ic" }, icon),
+      e("div", {}, [
+        e("div", { class: "lb-feat-t" }, title),
+        e("div", { class: "lb-feat-s" }, sub),
+      ]),
+    ]);
+  return e("div", { class: "login-brand", "aria-hidden": "true" }, [
+    e("div", { class: "lb-kicker" }, "משמרת · mishmert.com"),
+    e("div", { class: "lb-h" }, ["המשמרות שלך.", e("br"), e("span", {}, "מסודרות.")]),
+    e(
+      "div",
+      { class: "lb-p" },
+      "סידור שבועי, חסימות, חילופים וחופשות — במקום אחד, בזמן אמת, מכל מכשיר."
+    ),
+    e("div", { class: "lb-feats" }, [
+      feat("⚡", "שיבוץ אוטומטי", "סידור מלא בלחיצה, לפי חוקים וזמינות"),
+      feat("🔄", "חילופים בקליק", "בקשה, אישור עמית ואישור מנהל"),
+      feat("🔔", "התראות חיות", "פוש, מייל ותזכורת ליומן"),
+    ]),
+    e("div", { class: "lb-float" }, [
+      e("div", { class: "lb-float-top" }, [
+        e("span", { class: "lb-live" }, [e("i"), "במשמרת כרגע"]),
+        e("span", { class: "lb-float-day" }, ["ראשון · ", e("bdi", { dir: "ltr" }, "07:00–15:00")]),
+      ]),
+      e("div", { class: "lb-float-name" }, "בוקר"),
+      e("div", { class: "lb-float-bar" }, [e("div")]),
+    ]),
+  ]);
 }
 
 // ═══ 2FA ENROLLMENT — one-time TOTP setup ═══
@@ -272,13 +310,13 @@ export function viewMfaEnroll() {
         "div",
         {
           style:
-            "font-weight:900;font-size:26px;color:#F8FAFC;letter-spacing:-0.5px;margin-bottom:8px",
+            "font-weight:900;font-size:26px;color:var(--c-strongest);letter-spacing:-0.5px;margin-bottom:8px",
         },
         "אימות דו-שלבי"
       ),
       e(
         "div",
-        { style: "font-size:13px;color:#94A3B8;line-height:1.6" },
+        { style: "font-size:13px;color:var(--c-text2);line-height:1.6" },
         "להמשך השימוש במערכת יש להפעיל אימות דו-שלבי"
       ),
     ])
@@ -319,13 +357,13 @@ export function viewMfaEnroll() {
 
   if (S.mfaEnrollData.loading) {
     card.appendChild(
-      e("div", { style: "text-align:center;padding:40px;color:#94A3B8" }, "טוען קוד...")
+      e("div", { style: "text-align:center;padding:40px;color:var(--c-text2)" }, "טוען קוד...")
     );
   } else if (S.mfaEnrollData.error) {
     card.appendChild(
       e(
         "div",
-        { style: "text-align:center;padding:20px;color:#F87171" },
+        { style: "text-align:center;padding:20px;color:var(--t-red2)" },
         "שגיאה: " + S.mfaEnrollData.error
       )
     );
@@ -333,14 +371,14 @@ export function viewMfaEnroll() {
     card.appendChild(
       e(
         "div",
-        { style: "font-size:13px;color:#CBD5E1;line-height:1.6;margin-bottom:16px" },
+        { style: "font-size:13px;color:var(--c-text3);line-height:1.6;margin-bottom:16px" },
         "1. פתח אפליקציית Authenticator (Google Authenticator / Authy / 1Password)"
       )
     );
     card.appendChild(
       e(
         "div",
-        { style: "font-size:13px;color:#CBD5E1;line-height:1.6;margin-bottom:12px" },
+        { style: "font-size:13px;color:var(--c-text3);line-height:1.6;margin-bottom:12px" },
         "2. סרוק את ה-QR:"
       )
     );
@@ -366,7 +404,7 @@ export function viewMfaEnroll() {
     card.appendChild(
       e(
         "div",
-        { style: "font-size:12px;color:#94A3B8;margin-bottom:6px" },
+        { style: "font-size:12px;color:var(--c-text2);margin-bottom:6px" },
         "או הקלד את המפתח ידנית:"
       )
     );
@@ -375,7 +413,7 @@ export function viewMfaEnroll() {
         "div",
         {
           style:
-            "background:#0F172A;border:1px solid #334155;border-radius:10px;padding:10px 14px;font-family:monospace;font-size:13px;color:#E2E8F0;word-break:break-all;margin-bottom:20px;direction:ltr;text-align:center;user-select:all",
+            "background:var(--c-bg);border:1px solid var(--c-line);border-radius:10px;padding:10px 14px;font-family:monospace;font-size:13px;color:var(--c-text);word-break:break-all;margin-bottom:20px;direction:ltr;text-align:center;user-select:all",
         },
         S.mfaEnrollData.secret
       )
@@ -384,7 +422,7 @@ export function viewMfaEnroll() {
     card.appendChild(
       e(
         "div",
-        { style: "font-size:13px;color:#CBD5E1;line-height:1.6;margin-bottom:10px" },
+        { style: "font-size:13px;color:var(--c-text3);line-height:1.6;margin-bottom:10px" },
         "3. הקלד את הקוד שהאפליקציה מציגה:"
       )
     );
@@ -448,7 +486,7 @@ export function viewMfaEnroll() {
         "a",
         {
           href: "#",
-          style: "color:#64748B;font-size:13px;text-decoration:underline",
+          style: "color:var(--c-muted);font-size:13px;text-decoration:underline",
           onclick: async (ev) => {
             ev.preventDefault();
             S.mfaEnrollData = null;
@@ -477,13 +515,13 @@ export function viewMfaChallenge() {
         "div",
         {
           style:
-            "font-weight:900;font-size:26px;color:#F8FAFC;letter-spacing:-0.5px;margin-bottom:8px",
+            "font-weight:900;font-size:26px;color:var(--c-strongest);letter-spacing:-0.5px;margin-bottom:8px",
         },
         "אימות דו-שלבי"
       ),
       e(
         "div",
-        { style: "font-size:13px;color:#94A3B8;line-height:1.5" },
+        { style: "font-size:13px;color:var(--c-text2);line-height:1.5" },
         "הזן את הקוד מאפליקציית ה-Authenticator שלך"
       ),
     ])
@@ -604,7 +642,7 @@ export function viewMfaChallenge() {
         "a",
         {
           href: "#",
-          style: "color:#64748B;font-size:13px;text-decoration:underline",
+          style: "color:var(--c-muted);font-size:13px;text-decoration:underline",
           onclick: async (ev) => {
             ev.preventDefault();
             await sb.auth.signOut();

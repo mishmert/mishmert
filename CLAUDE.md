@@ -41,7 +41,18 @@ Postgres 17). בפרודקשן יש **עסק אחד** (`e9890707-0481-488c-846d-
   Entry: `index.html` → inline `<script type="module">` מייבא `/js/main.js`.
   Target: es2020 / safari14 / chrome90. Twemoji + `@supabase/supabase-js`
   נטענים מ-CDN עם SRI.
-- **עיצוב**: `styles.css` יחיד (בלי framework). RTL, ערכת נושא כהה.
+- **עיצוב**: `styles.css` יחיד (בלי framework). RTL. **שתי ערכות נושא** — כהה
+  (ברירת מחדל) ובהירה. הצבעים הם CSS variables בבלוק `THEME TOKENS` בראש
+  styles.css: `--c-bg/surface/line/line2/muted/text2/text3/text/strong`,
+  ערוצי rgb (`rgba(var(--rgb-bg),.6)`), וגווני טקסט בהירים `--t-amber/red/blue/green…`.
+  **קוד חדש — לא לכתוב hex של slate (#0F172A, #64748B…) ב-inline styles;
+  להשתמש ב-`var(--c-…)`** אחרת זה לא יתהפך במצב בהיר. צבעי משמרות/accent
+  (#3B82F6, #F59E0B…) נשארים hex. `js/export.js` (PDF/תמונה) נשאר עם hex בכוונה.
+  כפתור ☀️/🌙 בהדר (`js/theme.js`, localStorage `mishmert-theme`). מסך ההתחברות
+  תמיד כהה.
+- **כותרות עמוד**: `pageHero({icon,title,sub,accent,side})` / `pageTitle()` ב-utils.js
+  (סגנון `.eh-phero`). אנימציית כניסה + count-up ל-`.kpi-val` רצות רק כשהמסך
+  מתחלף (`render()` ב-main.js), לא בכל render.
 - **Service Worker**: `sw.js` (nuclear-reset v23 — מוחק cache בהתקנה).
 - **PWA**: `manifest.json` עם paths אבסולוטיים לאייקונים.
 - **DB**: Supabase REST + Realtime + Edge Functions.
@@ -104,6 +115,7 @@ scripts/                (כרגע ריקה)
 | **views-auth.js** (647)       | טרום-התחברות + MFA: `viewLoading`, `viewLogin` (L62), `viewMfaEnroll` (L264), `viewMfaChallenge` (L469). זרם ה-MFA challenge ב-L515-590 כולל fallback 3-שלבי `listFactors → getUser → refreshSession`.                                                                                                                                                                                                                                                                                                                                                                                                |
 | **views-main.js** (7962)      | הגדול. המסכים המרכזיים אחרי התחברות. ראה טבלת שורות למטה.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | **emp-home.js** (~450)        | מסך הבית של העובד (טאב "🏠 בית" ב-`viewEmpView`): `renderEmpHome(wrap, emp)` — hero + משמרת הבאה עם countdown חי, כרטיסי KPI (משתמש ב-`.kpi` של המנהל), פס שבוע, "מי עובד היום", קיצורי דרך, רשימת משמרות קרובות. גם `preloadUpcoming`. CSS תחת `.eh-*` ב-styles.css.                                                                                                                                                                                                                                                                                                                                 |
+| **theme.js** (55)             | ערכת נושא כהה/בהירה/אוטומטית: `applyTheme`, `setThemePref`, `toggleTheme`. נטען מוקדם מ-main.js.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | **views-secondary.js** (3934) | הגדרות, חופשות עובד, לוח שנה, אנליטיקה, כשירויות, חסימות מנהל. ראה טבלת שורות למטה.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 
 ---
@@ -319,7 +331,7 @@ CI (`.github/workflows/deploy.yml`) רץ בכל push ל-`main`:
 סיום כל commit:
 
 ```
-Co-Authored-By: Claude Opus 4.7 <noreply@anthropic.com>
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 Claude-Session: <session link מה-system reminder הנוכחי>
 ```
 

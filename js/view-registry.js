@@ -68,7 +68,7 @@ export function getView(name) {
       e("div", { class: "card-title" }, "טוען תצוגה…"),
       e(
         "div",
-        { style: "color:#94A3B8;font-size:13px" },
+        { style: "color:var(--c-text2);font-size:13px" },
         `view "${name}" not loaded yet — this usually means preloadAuthenticatedViews() has not finished.`
       ),
     ]);

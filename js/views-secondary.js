@@ -36,6 +36,8 @@ import {
   today,
   uiConfirm,
   validatePassword,
+  pageHero,
+  pageTitle,
 } from "./utils.js";
 import { S } from "./state.js";
 import { sb } from "./sb.js";
@@ -75,7 +77,14 @@ import {
 } from "./actions.js";
 export function viewSettings() {
   const wrap = e("div");
-  wrap.appendChild(div("page-title", ["⚙️ הגדרות"], { style: "margin-bottom:16px" }));
+  wrap.appendChild(
+    pageHero({
+      icon: "⚙️",
+      title: "הגדרות",
+      sub: "שעות, יעדים, כשירויות ופיצ׳רים של העסק",
+      accent: "#64748B",
+    })
+  );
 
   // ═══ אבטחה — 2FA ═══
   const secCard = div("card", [e("div", { class: "card-title" }, "🔐 אבטחה")]);
@@ -96,13 +105,13 @@ export function viewSettings() {
 
   if (S.securityCardState === "loading") {
     secCard.appendChild(
-      e("div", { style: "padding:10px;color:#94A3B8;font-size:13px" }, "טוען...")
+      e("div", { style: "padding:10px;color:var(--c-text2);font-size:13px" }, "טוען...")
     );
   } else if (S.securityCardState?.error) {
     secCard.appendChild(
       e(
         "div",
-        { style: "padding:10px;color:#F87171;font-size:13px" },
+        { style: "padding:10px;color:var(--t-red2);font-size:13px" },
         "שגיאה: " + S.securityCardState.error
       )
     );
@@ -119,12 +128,16 @@ export function viewSettings() {
           e("div", { style: "flex:1;min-width:180px" }, [
             e(
               "div",
-              { style: "font-size:14px;font-weight:700;color:#E2E8F0;margin-bottom:4px" },
+              { style: "font-size:14px;font-weight:700;color:var(--c-text);margin-bottom:4px" },
               "אימות דו-שלבי (2FA)"
             ),
             hasMfa
-              ? e("div", { style: "font-size:12px;color:#34D399" }, "✓ מופעל — Authenticator")
-              : e("div", { style: "font-size:12px;color:#F87171" }, "⚠ לא מופעל"),
+              ? e(
+                  "div",
+                  { style: "font-size:12px;color:var(--t-green)" },
+                  "✓ מופעל — Authenticator"
+                )
+              : e("div", { style: "font-size:12px;color:var(--t-red2)" }, "⚠ לא מופעל"),
           ]),
           hasMfa
             ? btn(
@@ -154,7 +167,7 @@ export function viewSettings() {
                 },
                 { style: "padding:8px 14px" }
               )
-            : e("div", { style: "font-size:11px;color:#94A3B8" }, "נדרש לפעולות רגישות"),
+            : e("div", { style: "font-size:11px;color:var(--c-text2)" }, "נדרש לפעולות רגישות"),
         ]
       )
     );
@@ -167,7 +180,7 @@ export function viewSettings() {
     resetCard.appendChild(
       e(
         "div",
-        { style: "font-size:12px;color:#94A3B8;margin-bottom:12px;line-height:1.5" },
+        { style: "font-size:12px;color:var(--c-text2);margin-bottom:12px;line-height:1.5" },
         "אם עובד איבד את הטלפון או החליף מכשיר — אפס את ה-2FA שלו. בכניסה הבאה הוא יסרוק QR חדש."
       )
     );
@@ -258,13 +271,13 @@ export function viewSettings() {
   shiftTypesCard.appendChild(
     e(
       "div",
-      { style: "font-size:12px;color:#94A3B8;margin-bottom:12px" },
+      { style: "font-size:12px;color:var(--c-text2);margin-bottom:12px" },
       "לא כל עסק צריך את כל סוגי המשמרות (למשל: אין משמרת לילה), ובסופ״ש לפעמים רלוונטיות פחות משמרות מאשר בימי חול."
     )
   );
 
   shiftTypesCard.appendChild(
-    e("div", { style: "font-size:11px;color:#64748B;margin-bottom:6px" }, "ימי חול (א׳-ה׳)")
+    e("div", { style: "font-size:11px;color:var(--c-muted);margin-bottom:6px" }, "ימי חול (א׳-ה׳)")
   );
   const wdTypesWrap = e("div", { style: "display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px" });
   Object.keys(SHIFT_TYPE_LABELS).forEach((key) => {
@@ -273,7 +286,7 @@ export function viewSettings() {
       e(
         "label",
         {
-          style: `display:flex;align-items:center;gap:6px;background:#0F172A;border:1px solid ${isOn ? "#3B82F6aa" : "#334155"};border-radius:10px;padding:8px 12px;cursor:pointer`,
+          style: `display:flex;align-items:center;gap:6px;background:var(--c-bg);border:1px solid ${isOn ? "#3B82F6aa" : "var(--c-line)"};border-radius:10px;padding:8px 12px;cursor:pointer`,
         },
         [
           e("input", {
@@ -284,7 +297,7 @@ export function viewSettings() {
               else weekdaySelSet.delete(key);
             },
           }),
-          e("span", { style: "font-size:13px;color:#E2E8F0" }, SHIFT_TYPE_LABELS[key]),
+          e("span", { style: "font-size:13px;color:var(--c-text)" }, SHIFT_TYPE_LABELS[key]),
         ]
       )
     );
@@ -292,7 +305,7 @@ export function viewSettings() {
   shiftTypesCard.appendChild(wdTypesWrap);
 
   shiftTypesCard.appendChild(
-    e("div", { style: "font-size:11px;color:#64748B;margin-bottom:6px" }, "שישי-שבת")
+    e("div", { style: "font-size:11px;color:var(--c-muted);margin-bottom:6px" }, "שישי-שבת")
   );
   const weTypesWrap = e("div", { style: "display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px" });
   Object.keys(SHIFT_TYPE_LABELS).forEach((key) => {
@@ -301,7 +314,7 @@ export function viewSettings() {
       e(
         "label",
         {
-          style: `display:flex;align-items:center;gap:6px;background:#0F172A;border:1px solid ${isOn ? "#F59E0Baa" : "#334155"};border-radius:10px;padding:8px 12px;cursor:pointer`,
+          style: `display:flex;align-items:center;gap:6px;background:var(--c-bg);border:1px solid ${isOn ? "#F59E0Baa" : "var(--c-line)"};border-radius:10px;padding:8px 12px;cursor:pointer`,
         },
         [
           e("input", {
@@ -312,7 +325,7 @@ export function viewSettings() {
               else weekendSelSet.delete(key);
             },
           }),
-          e("span", { style: "font-size:13px;color:#E2E8F0" }, SHIFT_TYPE_LABELS[key]),
+          e("span", { style: "font-size:13px;color:var(--c-text)" }, SHIFT_TYPE_LABELS[key]),
         ]
       )
     );
@@ -362,7 +375,7 @@ export function viewSettings() {
         "div",
         {
           style:
-            "display:flex;align-items:center;gap:8px;margin-bottom:8px;background:#0F172A;border-radius:10px;padding:8px 12px;border:1px solid " +
+            "display:flex;align-items:center;gap:8px;margin-bottom:8px;background:var(--c-bg);border-radius:10px;padding:8px 12px;border:1px solid " +
             shColor +
             "33",
         },
@@ -374,7 +387,7 @@ export function viewSettings() {
           ),
           // Explicit visual layout: START field on the right (with "מ-" label), END on the left (with "עד" label)
           e("div", { style: "flex:1;display:flex;flex-direction:column;gap:2px" }, [
-            e("div", { style: "font-size:10px;color:#64748B;text-align:center" }, "מ־"),
+            e("div", { style: "font-size:10px;color:var(--c-muted);text-align:center" }, "מ־"),
             e("input", {
               type: "time",
               value: sd[sh.sk + "Start"] || SHIFT_BY_ID[sh.id]?.start || "07:00",
@@ -386,7 +399,7 @@ export function viewSettings() {
             }),
           ]),
           e("div", { style: "flex:1;display:flex;flex-direction:column;gap:2px" }, [
-            e("div", { style: "font-size:10px;color:#64748B;text-align:center" }, "עד"),
+            e("div", { style: "font-size:10px;color:var(--c-muted);text-align:center" }, "עד"),
             e("input", {
               type: "time",
               value: sd[sh.sk + "End"] || SHIFT_BY_ID[sh.id]?.end || "15:00",
@@ -468,7 +481,7 @@ export function viewSettings() {
   weCard.appendChild(
     e(
       "div",
-      { style: "font-size:12px;color:#64748B;margin-bottom:12px" },
+      { style: "font-size:12px;color:var(--c-muted);margin-bottom:12px" },
       "חמישי יש רק משמרת לילה מיוחדת. בשישי+שבת יש רק 2 משמרות: בוקר ולילה."
     )
   );
@@ -495,7 +508,7 @@ export function viewSettings() {
       "div",
       {
         style:
-          "display:flex;align-items:center;gap:8px;margin-bottom:8px;background:#0F172A;border-radius:10px;padding:8px 12px;border:1px solid " +
+          "display:flex;align-items:center;gap:8px;margin-bottom:8px;background:var(--c-bg);border-radius:10px;padding:8px 12px;border:1px solid " +
           color +
           "33",
       },
@@ -506,7 +519,7 @@ export function viewSettings() {
           label
         ),
         e("div", { style: "flex:1;display:flex;flex-direction:column;gap:2px" }, [
-          e("div", { style: "font-size:10px;color:#64748B;text-align:center" }, "מ־"),
+          e("div", { style: "font-size:10px;color:var(--c-muted);text-align:center" }, "מ־"),
           e("input", {
             type: "time",
             value: sd[startKey],
@@ -518,7 +531,7 @@ export function viewSettings() {
           }),
         ]),
         e("div", { style: "flex:1;display:flex;flex-direction:column;gap:2px" }, [
-          e("div", { style: "font-size:10px;color:#64748B;text-align:center" }, "עד"),
+          e("div", { style: "font-size:10px;color:var(--c-muted);text-align:center" }, "עד"),
           e("input", {
             type: "time",
             value: sd[endKey],
@@ -604,7 +617,7 @@ export function viewSettings() {
   targetsCard.appendChild(
     e(
       "div",
-      { style: "font-size:12px;color:#64748B;margin-bottom:12px" },
+      { style: "font-size:12px;color:var(--c-muted);margin-bottom:12px" },
       "כמה עובדים לשבץ בכל משמרת בשיבוץ האוטומטי"
     )
   );
@@ -622,7 +635,7 @@ export function viewSettings() {
         "div",
         {
           style:
-            "display:flex;align-items:center;gap:8px;margin-bottom:6px;background:#0F172A;border-radius:10px;padding:8px 12px;border:1px solid " +
+            "display:flex;align-items:center;gap:8px;margin-bottom:6px;background:var(--c-bg);border-radius:10px;padding:8px 12px;border:1px solid " +
             sh.color +
             "33",
         },
@@ -643,7 +656,7 @@ export function viewSettings() {
               sd.targets[sh.id] = parseInt(ev.target.value) || 0;
             },
           }),
-          e("span", { style: "font-size:12px;color:#64748B" }, "עובדים"),
+          e("span", { style: "font-size:12px;color:var(--c-muted)" }, "עובדים"),
         ]
       )
     );
@@ -673,7 +686,7 @@ export function viewSettings() {
   weTargetsCard.appendChild(
     e(
       "div",
-      { style: "font-size:12px;color:#64748B;margin-bottom:12px" },
+      { style: "font-size:12px;color:var(--c-muted);margin-bottom:12px" },
       "בסופ״ש יש רק בוקר ולילה"
     )
   );
@@ -688,7 +701,7 @@ export function viewSettings() {
         "div",
         {
           style:
-            "display:flex;align-items:center;gap:8px;margin-bottom:6px;background:#0F172A;border-radius:10px;padding:8px 12px;border:1px solid " +
+            "display:flex;align-items:center;gap:8px;margin-bottom:6px;background:var(--c-bg);border-radius:10px;padding:8px 12px;border:1px solid " +
             sh.color +
             "33",
         },
@@ -709,7 +722,7 @@ export function viewSettings() {
               sd.weTargets[sh.id] = parseInt(ev.target.value) || 0;
             },
           }),
-          e("span", { style: "font-size:12px;color:#64748B" }, "עובדים"),
+          e("span", { style: "font-size:12px;color:var(--c-muted)" }, "עובדים"),
         ]
       )
     );
@@ -737,7 +750,7 @@ export function viewSettings() {
   dlCard.appendChild(
     e(
       "div",
-      { style: "font-size:12px;color:#64748B;margin-bottom:12px" },
+      { style: "font-size:12px;color:var(--c-muted);margin-bottom:12px" },
       "עובדים לא יוכלו להגיש חסימות אחרי הדדליין"
     )
   );
@@ -788,7 +801,7 @@ export function viewSettings() {
         "div",
         {
           style:
-            "background:#F59E0B18;border:1px solid #F59E0B33;border-radius:10px;padding:10px 14px;margin-top:12px;font-size:12px;color:#FCD34D",
+            "background:#F59E0B18;border:1px solid #F59E0B33;border-radius:10px;padding:10px 14px;margin-top:12px;font-size:12px;color:var(--t-amber)",
         },
         "⏰ דדליין נוכחי: יום " + DAYS[parseInt(sd.deadlineDay)] + " בשעה " + sd.deadlineTime
       )
@@ -825,7 +838,7 @@ export function viewSettings() {
   remCard.appendChild(
     e(
       "div",
-      { style: "font-size:12px;color:#64748B;margin-bottom:14px" },
+      { style: "font-size:12px;color:var(--c-muted);margin-bottom:14px" },
       "שלח תזכורת לעובדים שעדיין לא הגישו חסימות ל" +
         (reminderOffset === 2 ? "שבוע הבא-הבא" : "שבוע הבא")
     )
@@ -868,17 +881,17 @@ export function viewSettings() {
     "div",
     {
       style:
-        "background:#0F172A66;border:1px solid #334155;border-radius:10px;padding:12px;margin-bottom:14px",
+        "background:rgba(var(--rgb-bg),0.4);border:1px solid var(--c-line);border-radius:10px;padding:12px;margin-bottom:14px",
     },
     [
       e(
         "div",
-        { style: "font-size:12px;color:#94A3B8;font-weight:700;margin-bottom:4px" },
+        { style: "font-size:12px;color:var(--c-text2);font-weight:700;margin-bottom:4px" },
         "⏰ דדליין שיוצג בהודעת התזכורת"
       ),
       e(
         "div",
-        { style: "font-size:10px;color:#64748B;margin-bottom:8px;line-height:1.4" },
+        { style: "font-size:10px;color:var(--c-muted);margin-bottom:8px;line-height:1.4" },
         "רק להצגה בלבד — לא חוסם הגשה. לחסימה אוטומטית, שנה בכרטיס ההגדרות הראשי."
       ),
       div("form-row", [
@@ -917,7 +930,7 @@ export function viewSettings() {
       sd.remDeadlineDay !== "" && S.business?.reminder_deadline_day != null
         ? e(
             "div",
-            { style: "font-size:11px;color:#FCD34D;margin-top:8px;text-align:center" },
+            { style: "font-size:11px;color:var(--t-amber);margin-top:8px;text-align:center" },
             "📌 יוצג בהודעה: יום " +
               DAYS[S.business.reminder_deadline_day] +
               " בשעה " +
@@ -933,7 +946,7 @@ export function viewSettings() {
       "button",
       {
         style:
-          "width:100%;padding:14px;background:linear-gradient(135deg,#F59E0B,#F97316);color:#0F172A;border:none;border-radius:12px;font-weight:800;font-size:15px;font-family:inherit;cursor:pointer;margin-bottom:12px",
+          "width:100%;padding:14px;background:linear-gradient(135deg,#F59E0B,#F97316);color:var(--c-bg);border:none;border-radius:12px;font-weight:800;font-size:15px;font-family:inherit;cursor:pointer;margin-bottom:12px",
         onclick: async () => {
           if (allEmps.length === 0) {
             toast("אין עובדים עם מייל", "err");
@@ -989,10 +1002,10 @@ export function viewSettings() {
   );
 
   remCard.appendChild(
-    e("div", { style: "border-top:1px solid #334155;padding-top:14px;margin-top:14px" }, [
+    e("div", { style: "border-top:1px solid var(--c-line);padding-top:14px;margin-top:14px" }, [
       e(
         "div",
-        { style: "font-weight:700;font-size:13px;color:#E2E8F0;margin-bottom:10px" },
+        { style: "font-weight:700;font-size:13px;color:var(--c-text);margin-bottom:10px" },
         "⏰ תזכורת אוטומטית"
       ),
     ])
@@ -1042,7 +1055,7 @@ export function viewSettings() {
   remCard.appendChild(
     e(
       "div",
-      { style: "font-size:11px;color:#475569;margin-top:6px;margin-bottom:12px" },
+      { style: "font-size:11px;color:var(--c-line2);margin-top:6px;margin-bottom:12px" },
       "התזכורת תישלח אוטומטית לעובדים שטרם הגישו"
     )
   );
@@ -1072,7 +1085,7 @@ export function viewSettings() {
         "div",
         {
           style:
-            "background:#3B82F618;border:1px solid #3B82F633;border-radius:10px;padding:10px 14px;margin-top:12px;font-size:12px;color:#60A5FA",
+            "background:#3B82F618;border:1px solid #3B82F633;border-radius:10px;padding:10px 14px;margin-top:12px;font-size:12px;color:var(--t-blue)",
         },
         "⏰ תזכורת כל יום " + DAYS[parseInt(sd.reminderDay)] + " בשעה " + sd.reminderTime
       )
@@ -1085,7 +1098,7 @@ export function viewSettings() {
   qualCard.appendChild(
     e(
       "div",
-      { style: "color:#64748B;font-size:13px;margin-bottom:14px" },
+      { style: "color:var(--c-muted);font-size:13px;margin-bottom:14px" },
       "הגדר כמה ימים עובד נחשב כשיר על מערכת/משמרת לפני שפג"
     )
   );
@@ -1101,7 +1114,7 @@ export function viewSettings() {
         "div",
         {
           style:
-            "color:#475569;font-size:12px;padding:8px;text-align:center;background:#0F172A;border-radius:8px;margin-bottom:12px",
+            "color:var(--c-line2);font-size:12px;padding:8px;text-align:center;background:var(--c-bg);border-radius:8px;margin-bottom:12px",
         },
         "💡 הוסף קודם מערכות בכרטיס מתחת"
       )
@@ -1110,7 +1123,7 @@ export function viewSettings() {
     qualCard.appendChild(
       e(
         "div",
-        { style: "font-weight:700;font-size:13px;color:#94A3B8;margin-bottom:8px" },
+        { style: "font-weight:700;font-size:13px;color:var(--c-text2);margin-bottom:8px" },
         "🏷️ מערכות"
       )
     );
@@ -1122,22 +1135,26 @@ export function viewSettings() {
           "div",
           {
             style:
-              "display:flex;align-items:center;gap:8px;margin-bottom:6px;background:#0F172A;border-radius:10px;padding:8px 12px;border:1px solid #3B82F633",
+              "display:flex;align-items:center;gap:8px;margin-bottom:6px;background:var(--c-bg);border-radius:10px;padding:8px 12px;border:1px solid #3B82F633",
           },
           [
-            e("div", { style: "font-weight:700;font-size:12px;color:#60A5FA;flex:1" }, "🏷️ " + sys),
+            e(
+              "div",
+              { style: "font-weight:700;font-size:12px;color:var(--t-blue);flex:1" },
+              "🏷️ " + sys
+            ),
             e("input", {
               type: "number",
               min: 1,
               max: 365,
               value: curVal,
               style:
-                "background:#1E293B;border:1px solid #334155;border-radius:8px;color:#E2E8F0;padding:6px 10px;font-size:14px;font-family:inherit;width:70px;text-align:center",
+                "background:var(--c-surface);border:1px solid var(--c-line);border-radius:8px;color:var(--c-text);padding:6px 10px;font-size:14px;font-family:inherit;width:70px;text-align:center",
               oninput: (ev) => {
                 S.qualifications.systems[sys] = parseInt(ev.target.value) || 30;
               },
             }),
-            e("span", { style: "font-size:12px;color:#64748B" }, "ימים"),
+            e("span", { style: "font-size:12px;color:var(--c-muted)" }, "ימים"),
           ]
         )
       );
@@ -1148,7 +1165,10 @@ export function viewSettings() {
   qualCard.appendChild(
     e(
       "div",
-      { style: "font-weight:700;font-size:13px;color:#94A3B8;margin-bottom:8px;margin-top:14px" },
+      {
+        style:
+          "font-weight:700;font-size:13px;color:var(--c-text2);margin-bottom:8px;margin-top:14px",
+      },
       "🌅 משמרות בוקר"
     )
   );
@@ -1163,7 +1183,7 @@ export function viewSettings() {
         "div",
         {
           style:
-            "display:flex;align-items:center;gap:8px;margin-bottom:6px;background:#0F172A;border-radius:10px;padding:8px 12px;border:1px solid " +
+            "display:flex;align-items:center;gap:8px;margin-bottom:6px;background:var(--c-bg);border-radius:10px;padding:8px 12px;border:1px solid " +
             sh.color +
             "33",
         },
@@ -1179,12 +1199,12 @@ export function viewSettings() {
             max: 365,
             value: curVal,
             style:
-              "background:#1E293B;border:1px solid #334155;border-radius:8px;color:#E2E8F0;padding:6px 10px;font-size:14px;font-family:inherit;width:70px;text-align:center",
+              "background:var(--c-surface);border:1px solid var(--c-line);border-radius:8px;color:var(--c-text);padding:6px 10px;font-size:14px;font-family:inherit;width:70px;text-align:center",
             oninput: (ev) => {
               S.qualifications.shifts[sh.id] = parseInt(ev.target.value) || 21;
             },
           }),
-          e("span", { style: "font-size:12px;color:#64748B" }, "ימים"),
+          e("span", { style: "font-size:12px;color:var(--c-muted)" }, "ימים"),
         ]
       )
     );
@@ -1214,7 +1234,7 @@ export function viewSettings() {
   sysCard.appendChild(
     e(
       "div",
-      { style: "color:#64748B;font-size:13px;margin-bottom:14px" },
+      { style: "color:var(--c-muted);font-size:13px;margin-bottom:14px" },
       "הגדר רשימת מערכות שתופיע באפשרות לבחירה כשמוסיפים הערה לשיבוץ"
     )
   );
@@ -1227,7 +1247,7 @@ export function viewSettings() {
     sysListDiv.appendChild(
       e(
         "div",
-        { style: "color:#475569;font-size:12px;padding:8px;text-align:center;width:100%" },
+        { style: "color:var(--c-line2);font-size:12px;padding:8px;text-align:center;width:100%" },
         "אין מערכות עדיין — הוסף מערכת ראשונה למטה"
       )
     );
@@ -1238,7 +1258,7 @@ export function viewSettings() {
           "div",
           {
             style:
-              "display:inline-flex;align-items:center;gap:6px;background:#3B82F622;border:1px solid #3B82F644;color:#60A5FA;border-radius:20px;padding:5px 10px;font-size:12px;font-weight:600",
+              "display:inline-flex;align-items:center;gap:6px;background:#3B82F622;border:1px solid #3B82F644;color:var(--t-blue);border-radius:20px;padding:5px 10px;font-size:12px;font-weight:600",
           },
           [
             e("span", {}, "🏷️ " + sys),
@@ -1321,7 +1341,7 @@ export function viewSettings() {
   expCard.appendChild(
     e(
       "div",
-      { style: "color:#64748B;font-size:13px;margin-bottom:14px" },
+      { style: "color:var(--c-muted);font-size:13px;margin-bottom:14px" },
       "ייצא את הסידור השבועי הנוכחי"
     )
   );
@@ -1368,7 +1388,7 @@ export function viewSettings() {
   pwaCard.appendChild(
     e(
       "div",
-      { style: "font-size:13px;color:#94A3B8;margin-bottom:12px" },
+      { style: "font-size:13px;color:var(--c-text2);margin-bottom:12px" },
       "התקן את משמרת כאפליקציה על מסך הבית שלך"
     )
   );
@@ -1395,10 +1415,10 @@ export function viewSettings() {
       e("div", { style: "background:#1E3A5F;border-radius:10px;padding:14px" }, [
         e(
           "div",
-          { style: "font-weight:700;font-size:13px;color:#60A5FA;margin-bottom:8px" },
+          { style: "font-weight:700;font-size:13px;color:var(--t-blue);margin-bottom:8px" },
           "כיצד להתקין:"
         ),
-        e("div", { style: "font-size:12px;color:#94A3B8;line-height:1.8" }, [
+        e("div", { style: "font-size:12px;color:var(--c-text2);line-height:1.8" }, [
           e("div", {}, "📱 iPhone: לחץ על שתף ← הוסף למסך הבית"),
           e("div", {}, "🤖 Android: לחץ על תפריט ← הוסף למסך הבית"),
           e("div", {}, "💻 Chrome: לחץ על + בשורת הכתובת"),
@@ -1435,7 +1455,7 @@ export function viewSettings() {
   passCard.appendChild(
     e(
       "div",
-      { style: "font-size:11px;color:#64748B;margin-bottom:10px;line-height:1.6" },
+      { style: "font-size:11px;color:var(--c-muted);margin-bottom:10px;line-height:1.6" },
       "💡 לפחות 10 תווים"
     )
   );
@@ -1475,7 +1495,7 @@ export function viewSettings() {
     transCard.appendChild(
       e(
         "div",
-        { style: "font-size:12px;color:#64748B;margin-bottom:12px" },
+        { style: "font-size:12px;color:var(--c-muted);margin-bottom:12px" },
         "העבר את תפקיד המנהל הראשי לעובד אחר. לאחר ההעברה תהפוך לעובד רגיל."
       )
     );
@@ -1561,7 +1581,7 @@ export function viewSettings() {
   const pushCard2 = div("card", [e("div", { class: "card-title" }, "🔔 התראות Push (למכשיר הזה)")]);
   if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
     pushCard2.appendChild(
-      e("div", { style: "font-size:13px;color:#64748B" }, "הדפדפן הזה לא תומך בהתראות Push.")
+      e("div", { style: "font-size:13px;color:var(--c-muted)" }, "הדפדפן הזה לא תומך בהתראות Push.")
     );
   } else if (Notification.permission === "denied") {
     pushCard2.appendChild(
@@ -1575,7 +1595,7 @@ export function viewSettings() {
     pushCard2.appendChild(
       e(
         "div",
-        { style: "font-size:13px;color:#94A3B8;margin-bottom:12px" },
+        { style: "font-size:13px;color:var(--c-text2);margin-bottom:12px" },
         "קבל התראה אישית על אירועים שנוגעים אליך (למשל אישור חופשה שביקשת, החלטה על חילוף)."
       )
     );
@@ -1605,7 +1625,7 @@ export function viewSettings() {
     notifCard.appendChild(
       e(
         "div",
-        { style: "font-size:13px;color:#94A3B8;margin-bottom:12px" },
+        { style: "font-size:13px;color:var(--c-text2);margin-bottom:12px" },
         "בחר אילו מנהלים יקבלו התראות (מייל + Push) על בקשות חופשה, חילופים והצטרפות למשמרת. כברירת מחדל כולם מקבלים."
       )
     );
@@ -1619,7 +1639,7 @@ export function viewSettings() {
         "label",
         {
           style:
-            "display:flex;align-items:center;gap:10px;background:#0F172A;border:1px solid #334155;border-radius:10px;padding:10px 14px;cursor:pointer",
+            "display:flex;align-items:center;gap:10px;background:var(--c-bg);border:1px solid var(--c-line);border-radius:10px;padding:10px 14px;cursor:pointer",
         },
         [
           e("input", {
@@ -1630,9 +1650,9 @@ export function viewSettings() {
               else selectedSet.delete(mgr.id);
             },
           }),
-          e("span", { style: "font-size:13px;color:#E2E8F0;font-weight:600" }, mgr.name),
+          e("span", { style: "font-size:13px;color:var(--c-text);font-weight:600" }, mgr.name),
           mgr.id === S.business?.owner_id
-            ? e("span", { style: "font-size:10px;color:#FCD34D" }, "👑 בעלים")
+            ? e("span", { style: "font-size:10px;color:var(--t-amber)" }, "👑 בעלים")
             : null,
         ]
       );
@@ -1719,7 +1739,15 @@ export function viewEmpVacations(hideTitle) {
   const my = S.vacations.filter((x) => x.employee_id === viewingEmpId);
   const wrap = div("");
 
-  if (!hideTitle) wrap.appendChild(div("page-title", ["🌴 היעדרויות"]));
+  if (!hideTitle)
+    wrap.appendChild(
+      pageHero({
+        icon: "🌴",
+        title: "היעדרויות",
+        sub: "חופשות, מילואים ומבחנים",
+        accent: "#10B981",
+      })
+    );
 
   wrap.appendChild(
     btn(
@@ -1752,7 +1780,7 @@ export function viewEmpVacations(hideTitle) {
         e(
           "button",
           {
-            style: `padding:12px 8px;border-radius:12px;border:2px solid ${sel ? colors[type] : colors[type] + "44"};background:${sel ? colors[type] + "22" : "#0F172A"};color:${sel ? colors[type] : "#64748B"};font-family:inherit;font-weight:800;font-size:13px;cursor:pointer`,
+            style: `padding:12px 8px;border-radius:12px;border:2px solid ${sel ? colors[type] : colors[type] + "44"};background:${sel ? colors[type] + "22" : "var(--c-bg)"};color:${sel ? colors[type] : "var(--c-muted)"};font-family:inherit;font-weight:800;font-size:13px;cursor:pointer`,
             onclick: () => {
               S.newVac.type = type;
               render();
@@ -1839,7 +1867,7 @@ export function viewEmpVacations(hideTitle) {
         e(
           "div",
           {
-            style: `padding:8px 12px;border-radius:8px;margin-bottom:10px;font-size:13px;font-weight:600;background:${tooLong ? "#EF444422" : "#10B98122"};color:${tooLong ? "#FCA5A5" : "#86EFAC"};border:1px solid ${tooLong ? "#EF444466" : "#10B98144"}`,
+            style: `padding:8px 12px;border-radius:8px;margin-bottom:10px;font-size:13px;font-weight:600;background:${tooLong ? "#EF444422" : "#10B98122"};color:${tooLong ? "var(--t-red)" : "#86EFAC"};border:1px solid ${tooLong ? "#EF444466" : "#10B98144"}`,
           },
           tooLong
             ? `⚠️ טווח חריג: ${dayDiff} ימים${weirdYear ? " (חוצה שנה — בדוק שהשנה נכונה!)" : ""}`
@@ -1861,7 +1889,7 @@ export function viewEmpVacations(hideTitle) {
       const buildPartialRow = (label, dateStr, key) => {
         const wrapEl = e("div", {
           style:
-            "background:#0F172A;border:1px solid #334155;border-radius:10px;padding:12px;margin-bottom:10px",
+            "background:var(--c-bg);border:1px solid var(--c-line);border-radius:10px;padding:12px;margin-bottom:10px",
         });
         const partial = S.newVac[key] != null; // array present = partial
         wrapEl.appendChild(
@@ -1874,14 +1902,14 @@ export function viewEmpVacations(hideTitle) {
             [
               e(
                 "div",
-                { style: "font-size:12px;font-weight:700;color:#E2E8F0" },
+                { style: "font-size:12px;font-weight:700;color:var(--c-text)" },
                 label + " (" + fmtDate(dateStr) + ")"
               ),
               e(
                 "label",
                 {
                   style:
-                    "display:flex;align-items:center;gap:6px;cursor:pointer;font-size:11px;color:#94A3B8",
+                    "display:flex;align-items:center;gap:6px;cursor:pointer;font-size:11px;color:var(--c-text2)",
                 },
                 [
                   e("input", {
@@ -1902,7 +1930,7 @@ export function viewEmpVacations(hideTitle) {
           wrapEl.appendChild(
             e(
               "div",
-              { style: "font-size:10px;color:#64748B;margin-bottom:8px" },
+              { style: "font-size:10px;color:var(--c-muted);margin-bottom:8px" },
               "סמן את המשמרות שאתה לא יכול לעבוד ביום הזה:"
             )
           );
@@ -1913,7 +1941,7 @@ export function viewEmpVacations(hideTitle) {
               e(
                 "button",
                 {
-                  style: `padding:6px 12px;border-radius:8px;border:1px solid ${blocked ? sh.color : "#334155"};background:${blocked ? sh.color + "22" : "#1E293B"};color:${blocked ? sh.color : "#64748B"};font-family:inherit;font-size:12px;font-weight:700;cursor:pointer`,
+                  style: `padding:6px 12px;border-radius:8px;border:1px solid ${blocked ? sh.color : "var(--c-line)"};background:${blocked ? sh.color + "22" : "var(--c-surface)"};color:${blocked ? sh.color : "var(--c-muted)"};font-family:inherit;font-size:12px;font-weight:700;cursor:pointer`,
                   onclick: () => {
                     const arr = S.newVac[key] || [];
                     S.newVac[key] = blocked ? arr.filter((x) => x !== sh.id) : [...arr, sh.id];
@@ -1981,7 +2009,11 @@ export function viewEmpVacations(hideTitle) {
   if (my.length === 0) {
     wrap.appendChild(
       div("card", [
-        e("div", { style: "text-align:center;padding:24px;color:#64748B" }, "אין בקשות קודמות"),
+        e(
+          "div",
+          { style: "text-align:center;padding:24px;color:var(--c-muted)" },
+          "אין בקשות קודמות"
+        ),
       ])
     );
   } else {
@@ -2002,21 +2034,25 @@ export function viewEmpVacations(hideTitle) {
           "div",
           {
             style:
-              "display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid #0F172A",
+              "display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid var(--c-bg)",
           },
           [
             e("div", {}, [
-              e("div", { style: `font-weight:800;font-size:14px;color:#F1F5F9` }, [
+              e("div", { style: `font-weight:800;font-size:14px;color:var(--c-strong)` }, [
                 e("span", { style: `color:${col};margin-left:6px` }, typeIcons2[v.type] || "🌴"),
                 `${typeNames2[v.type] || "חופשה"}: ${fmtDate(v.start_date)}${v.start_date !== v.end_date ? " — " + fmtDate(v.end_date) : ""}`,
               ]),
               v.reason
-                ? e("div", { style: "font-size:11px;color:#64748B;margin-top:3px" }, v.reason)
+                ? e(
+                    "div",
+                    { style: "font-size:11px;color:var(--c-muted);margin-top:3px" },
+                    v.reason
+                  )
                 : null,
               describePartialVac(v)
                 ? e(
                     "div",
-                    { style: "font-size:10px;color:#C084FC;margin-top:2px" },
+                    { style: "font-size:10px;color:var(--t-purple);margin-top:2px" },
                     "🕐 " + describePartialVac(v)
                   )
                 : null,
@@ -2033,10 +2069,10 @@ export function viewEmpVacations(hideTitle) {
                     [
                       e(
                         "span",
-                        { style: "font-size:10px;color:#FCA5A5;font-weight:700" },
+                        { style: "font-size:10px;color:var(--t-red);font-weight:700" },
                         "סיבת הדחייה: "
                       ),
-                      e("span", { style: "font-size:12px;color:#E2E8F0" }, v.reject_reason),
+                      e("span", { style: "font-size:12px;color:var(--c-text)" }, v.reject_reason),
                     ]
                   )
                 : null,
@@ -2103,7 +2139,7 @@ export function viewCalendar() {
 
   wrap.appendChild(
     div("section-header", [
-      div("page-title", ["🗓️ " + monthName]),
+      pageTitle("🗓️", monthName, "#8B5CF6"),
       e("div", { style: "display:flex;gap:8px" }, [
         btn("btn-sm btn-sm-gray", "→", () => {
           S.monthOffset--;
@@ -2157,7 +2193,10 @@ export function viewCalendar() {
     hdrRow.appendChild(
       e(
         "div",
-        { style: "text-align:center;font-size:11px;font-weight:700;color:#64748B;padding:4px 0" },
+        {
+          style:
+            "text-align:center;font-size:11px;font-weight:700;color:var(--c-muted);padding:4px 0",
+        },
         d
       )
     )
@@ -2179,9 +2218,9 @@ export function viewCalendar() {
     const cell = e("div", {
       style:
         "min-height:70px;background:" +
-        (isToday ? "#1E3A5F" : "#1E293B") +
+        (isToday ? "#1E3A5F" : "var(--c-surface)") +
         ";border-radius:8px;padding:4px;border:1px solid " +
-        (isToday ? "#3B82F6" : "#334155") +
+        (isToday ? "#3B82F6" : "var(--c-line)") +
         ";cursor:pointer;overflow:hidden",
       onclick: () => {
         const diffDays = Math.round((dt - new Date(today() + "T00:00:00")) / (1000 * 60 * 60 * 24));
@@ -2199,7 +2238,7 @@ export function viewCalendar() {
             "font-size:12px;font-weight:" +
             (isToday ? "900" : "600") +
             ";color:" +
-            (isToday ? "#60A5FA" : "#E2E8F0") +
+            (isToday ? "var(--t-blue)" : "var(--c-text)") +
             ";margin-bottom:2px",
         },
         String(d)
@@ -2212,7 +2251,7 @@ export function viewCalendar() {
           "div",
           {
             style:
-              "font-size:7px;color:#FCD34D;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis",
+              "font-size:7px;color:var(--t-amber);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis",
           },
           "✡️ " + holiday
         )
@@ -2276,7 +2315,9 @@ export function viewCalendar() {
 // ══════════════════════════════════════════════════════
 export function viewEmpSettings() {
   const wrap = e("div");
-  wrap.appendChild(div("page-title", ["⚙️ הגדרות"], { style: "margin-bottom:16px" }));
+  wrap.appendChild(
+    pageHero({ icon: "⚙️", title: "הגדרות", sub: "פרופיל, התראות ותזכורות", accent: "#64748B" })
+  );
 
   // Calendar reminder before each shift. When the final schedule is published an
   // .ics file is attached to the email; this picks whether / how early the device
@@ -2327,7 +2368,7 @@ export function viewEmpSettings() {
           e("div", { class: "card-title" }, "🔔 תזכורת ליומן לפני משמרת"),
           e(
             "div",
-            { style: "font-size:12px;color:#64748B;margin-bottom:10px;line-height:1.5" },
+            { style: "font-size:12px;color:var(--c-muted);margin-bottom:10px;line-height:1.5" },
             "כשסידור סופי מפורסם, מצורף למייל קובץ ליומן. בחר/י אם להוסיף תזכורת אוטומטית לכל משמרת."
           ),
           sel,
@@ -2363,7 +2404,7 @@ export function viewEmpSettings() {
   passCard.appendChild(
     e(
       "div",
-      { style: "font-size:11px;color:#64748B;margin-bottom:10px;line-height:1.6" },
+      { style: "font-size:11px;color:var(--c-muted);margin-bottom:10px;line-height:1.6" },
       "💡 לפחות 10 תווים"
     )
   );
@@ -2400,7 +2441,7 @@ export function viewEmpSettings() {
   pwaCard.appendChild(
     e(
       "div",
-      { style: "font-size:13px;color:#94A3B8;margin-bottom:12px" },
+      { style: "font-size:13px;color:var(--c-text2);margin-bottom:12px" },
       "התקן את משמרת כאפליקציה על מסך הבית"
     )
   );
@@ -2426,10 +2467,10 @@ export function viewEmpSettings() {
       e("div", { style: "background:#1E3A5F;border-radius:10px;padding:14px" }, [
         e(
           "div",
-          { style: "font-weight:700;font-size:13px;color:#60A5FA;margin-bottom:8px" },
+          { style: "font-weight:700;font-size:13px;color:var(--t-blue);margin-bottom:8px" },
           "כיצד להתקין:"
         ),
-        e("div", { style: "font-size:12px;color:#94A3B8;line-height:1.8" }, [
+        e("div", { style: "font-size:12px;color:var(--c-text2);line-height:1.8" }, [
           e("div", {}, "📱 iPhone: לחץ על שתף ← הוסף למסך הבית"),
           e("div", {}, "🤖 Android: לחץ על תפריט ← הוסף למסך הבית"),
           e("div", {}, "💻 Chrome: לחץ על + בשורת הכתובת"),
@@ -2445,7 +2486,7 @@ export function viewEmpSettings() {
     pushCard.appendChild(
       e(
         "div",
-        { style: "font-size:13px;color:#64748B" },
+        { style: "font-size:13px;color:var(--c-muted)" },
         "הדפדפן הזה לא תומך בהתראות Push. בטלפון, מומלץ להתקין את האפליקציה למסך הבית ולפתוח אותה משם."
       )
     );
@@ -2461,7 +2502,7 @@ export function viewEmpSettings() {
     pushCard.appendChild(
       e(
         "div",
-        { style: "font-size:13px;color:#94A3B8;margin-bottom:12px" },
+        { style: "font-size:13px;color:var(--c-text2);margin-bottom:12px" },
         "קבל התראה כשמתפרסם סידור חדש, כשבקשת חופשה מאושרת/נדחית, וכשמתקבלת החלטה על חילוף."
       )
     );
@@ -2490,7 +2531,9 @@ export function viewEmpSettings() {
 // ── MANAGER BLOCKS VIEW ──
 export function viewManagerBlocks() {
   const wrap = e("div");
-  wrap.appendChild(div("page-title", ["🚫 חסימות"], { style: "margin-bottom:16px" }));
+  wrap.appendChild(
+    pageHero({ icon: "🚫", title: "חסימות", sub: "מי חסם מה — לפי שבוע", accent: "#EF4444" })
+  );
 
   // Tabs: my blocks vs team blocks
   if (!S.mgrBlocksTab) S.mgrBlocksTab = "team";
@@ -2506,11 +2549,11 @@ export function viewManagerBlocks() {
         {
           style:
             "flex:1;padding:10px;border-radius:10px;border:1px solid " +
-            (isActive ? "#3B82F6" : "#334155") +
+            (isActive ? "#3B82F6" : "var(--c-line)") +
             ";background:" +
-            (isActive ? "#3B82F622" : "#1E293B") +
+            (isActive ? "#3B82F622" : "var(--c-surface)") +
             ";color:" +
-            (isActive ? "#60A5FA" : "#64748B") +
+            (isActive ? "var(--t-blue)" : "var(--c-muted)") +
             ";font-family:inherit;font-weight:700;font-size:13px",
           onclick: () => {
             S.mgrBlocksTab = t.id;
@@ -2592,7 +2635,7 @@ export function viewManagerBlocks() {
             [
               e(
                 "div",
-                { style: "font-size:12px;color:#60A5FA;font-weight:600" },
+                { style: "font-size:12px;color:var(--t-blue);font-weight:600" },
                 "📝 יש חסימות קיימות לשבוע זה — ניתן לעדכן ולשלוח מחדש"
               ),
             ]
@@ -2615,11 +2658,11 @@ export function viewManagerBlocks() {
               },
               style:
                 "flex:1;padding:10px;border-radius:10px;border:1px solid " +
-                (targetOffset === presetBase ? "#EF4444aa" : "#334155") +
+                (targetOffset === presetBase ? "#EF4444aa" : "var(--c-line)") +
                 ";background:" +
-                (targetOffset === presetBase ? "#EF444422" : "#1E293B") +
+                (targetOffset === presetBase ? "#EF444422" : "var(--c-surface)") +
                 ";color:" +
-                (targetOffset === presetBase ? "#EF4444" : "#94A3B8") +
+                (targetOffset === presetBase ? "#EF4444" : "var(--c-text2)") +
                 ";font-family:inherit;cursor:pointer",
             },
             [
@@ -2643,11 +2686,11 @@ export function viewManagerBlocks() {
               },
               style:
                 "flex:1;padding:10px;border-radius:10px;border:1px solid " +
-                (targetOffset === presetBase + 1 ? "#EF4444aa" : "#334155") +
+                (targetOffset === presetBase + 1 ? "#EF4444aa" : "var(--c-line)") +
                 ";background:" +
-                (targetOffset === presetBase + 1 ? "#EF444422" : "#1E293B") +
+                (targetOffset === presetBase + 1 ? "#EF444422" : "var(--c-surface)") +
                 ";color:" +
-                (targetOffset === presetBase + 1 ? "#EF4444" : "#94A3B8") +
+                (targetOffset === presetBase + 1 ? "#EF4444" : "var(--c-text2)") +
                 ";font-family:inherit;cursor:pointer",
             },
             [
@@ -2680,7 +2723,7 @@ export function viewManagerBlocks() {
             }),
             e(
               "span",
-              { style: "font-size:12px;color:#64748B;min-width:80px;text-align:center" },
+              { style: "font-size:12px;color:var(--c-muted);min-width:80px;text-align:center" },
               targetOffset <= 0
                 ? "שבוע " + (targetOffset === 0 ? "נוכחי" : "קודם")
                 : "שבוע הבא" + (targetOffset > 1 ? " +" + targetOffset : "")
@@ -2698,7 +2741,7 @@ export function viewManagerBlocks() {
       card.appendChild(
         e(
           "div",
-          { style: "font-size:12px;color:#64748B;margin-bottom:12px;text-align:center" },
+          { style: "font-size:12px;color:var(--c-muted);margin-bottom:12px;text-align:center" },
           fmtDate(targetDates[0]) + " — " + fmtDate(targetDates[6])
         )
       );
@@ -2706,18 +2749,18 @@ export function viewManagerBlocks() {
       // Quota display
       const quotaCard2 = e("div", {
         style:
-          "background:#1E293B;border:1px solid #334155;border-radius:10px;padding:12px;margin-bottom:14px",
+          "background:var(--c-surface);border:1px solid var(--c-line);border-radius:10px;padding:12px;margin-bottom:14px",
       });
       quotaCard2.appendChild(
         e(
           "div",
-          { style: "font-weight:700;font-size:13px;color:#E2E8F0;margin-bottom:8px" },
+          { style: "font-weight:700;font-size:13px;color:var(--c-text);margin-bottom:8px" },
           "🚫 מכסת חסימות"
         )
       );
       quotaCard2.appendChild(
         e("div", { style: "display:grid;grid-template-columns:1fr 1fr;gap:8px" }, [
-          e("div", { style: "background:#0F172A;border-radius:8px;padding:8px" }, [
+          e("div", { style: "background:var(--c-bg);border-radius:8px;padding:8px" }, [
             e(
               "div",
               { style: "font-size:11px;color:#3B82F6;font-weight:700;margin-bottom:6px" },
@@ -2735,14 +2778,17 @@ export function viewManagerBlocks() {
                   e("span", { style: "color:" + sh.color }, sh.label),
                   e(
                     "span",
-                    { style: "font-weight:700;color:" + (used >= lim ? "#EF4444" : "#94A3B8") },
+                    {
+                      style:
+                        "font-weight:700;color:" + (used >= lim ? "#EF4444" : "var(--c-text2)"),
+                    },
                     used + "/" + lim
                   ),
                 ]
               );
             }),
           ]),
-          e("div", { style: "background:#0F172A;border-radius:8px;padding:8px" }, [
+          e("div", { style: "background:var(--c-bg);border-radius:8px;padding:8px" }, [
             e(
               "div",
               { style: "font-size:11px;color:#A855F7;font-weight:700;margin-bottom:6px" },
@@ -2760,7 +2806,10 @@ export function viewManagerBlocks() {
                   e("span", { style: "color:" + sh.color }, sh.label),
                   e(
                     "span",
-                    { style: "font-weight:700;color:" + (used >= lim ? "#EF4444" : "#94A3B8") },
+                    {
+                      style:
+                        "font-weight:700;color:" + (used >= lim ? "#EF4444" : "var(--c-text2)"),
+                    },
                     used + "/" + lim
                   ),
                 ]
@@ -2798,7 +2847,7 @@ export function viewManagerBlocks() {
             : null,
           e(
             "div",
-            { style: "font-size:11px;color:#475569;display:flex;align-items:center" },
+            { style: "font-size:11px;color:var(--c-line2);display:flex;align-items:center" },
             savedDefaults
               ? "✓ יש ברירת מחדל — תופעל אוטומטית אם לא תגיש עד יום ראשון 16:00"
               : "אין ברירת מחדל"
@@ -2809,7 +2858,7 @@ export function viewManagerBlocks() {
       card.appendChild(
         e(
           "div",
-          { style: "font-size:13px;color:#94A3B8;margin-bottom:12px" },
+          { style: "font-size:13px;color:var(--c-text2);margin-bottom:12px" },
           "לחץ על משמרות שאתה לא יכול לעבוד:"
         )
       );
@@ -2821,7 +2870,7 @@ export function viewManagerBlocks() {
         const isWeekend = dt.getDay() === 5 || dt.getDay() === 6;
         const dayCard = e("div", {
           style:
-            "background:#0F172A;border:1px solid #334155;border-radius:12px;padding:12px;margin-bottom:10px",
+            "background:var(--c-bg);border:1px solid var(--c-line);border-radius:12px;padding:12px;margin-bottom:10px",
         });
         dayCard.appendChild(
           e(
@@ -2831,10 +2880,10 @@ export function viewManagerBlocks() {
                 "display:flex;justify-content:space-between;align-items:center;margin-bottom:10px",
             },
             [
-              e("div", { style: "font-weight:800;font-size:15px;color:#E2E8F0" }, dayName),
+              e("div", { style: "font-weight:800;font-size:15px;color:var(--c-text)" }, dayName),
               e(
                 "div",
-                { style: "font-size:13px;color:#64748B" },
+                { style: "font-size:13px;color:var(--c-muted)" },
                 dt.getDate() + "/" + (dt.getMonth() + 1)
               ),
             ]
@@ -2863,8 +2912,8 @@ export function viewManagerBlocks() {
                 style: picked
                   ? "padding:14px 8px;border-radius:10px;background:#EF444433;border:2px solid #EF4444;color:#EF4444;font-weight:800;cursor:pointer;font-family:inherit"
                   : atLimit
-                    ? "padding:14px 8px;border-radius:10px;background:#0F172A;border:1px solid #1E293B;color:#1E293B;cursor:not-allowed;font-family:inherit"
-                    : "padding:14px 8px;border-radius:10px;background:#1E293B;border:1px solid " +
+                    ? "padding:14px 8px;border-radius:10px;background:var(--c-bg);border:1px solid var(--c-surface);color:var(--c-surface);cursor:not-allowed;font-family:inherit"
+                    : "padding:14px 8px;border-radius:10px;background:var(--c-surface);border:1px solid " +
                       sh.color +
                       "44;color:" +
                       sh.color +
@@ -2898,7 +2947,7 @@ export function viewManagerBlocks() {
 
       // Single note
       card.appendChild(
-        e("div", { style: "margin-top:14px;border-top:1px solid #334155;padding-top:12px" }, [
+        e("div", { style: "margin-top:14px;border-top:1px solid var(--c-line);padding-top:12px" }, [
           e(
             "div",
             { style: "font-weight:700;font-size:13px;color:#F59E0B;margin-bottom:8px" },
@@ -3019,7 +3068,7 @@ export function viewManagerBlocks() {
   wrap.appendChild(
     e(
       "div",
-      { style: "text-align:center;font-size:13px;color:#64748B;margin-bottom:16px" },
+      { style: "text-align:center;font-size:13px;color:var(--c-muted);margin-bottom:16px" },
       fmtDate(viewWeekDates[0]) + " — " + fmtDate(viewWeekDates[6])
     )
   );
@@ -3034,7 +3083,11 @@ export function viewManagerBlocks() {
   if (weekSubs.length === 0) {
     wrap.appendChild(
       div("card", [
-        e("div", { style: "text-align:center;padding:30px;color:#64748B" }, "אין חסימות לשבוע זה"),
+        e(
+          "div",
+          { style: "text-align:center;padding:30px;color:var(--c-muted)" },
+          "אין חסימות לשבוע זה"
+        ),
       ])
     );
     return wrap;
@@ -3062,7 +3115,7 @@ export function viewManagerBlocks() {
 
     const empBox = e("div", {
       style:
-        "background:#0F172A;border:1px solid " +
+        "background:var(--c-bg);border:1px solid " +
         col +
         "44;border-radius:14px;padding:14px;margin-bottom:12px",
     });
@@ -3090,10 +3143,10 @@ export function viewManagerBlocks() {
         e("div", { style: "flex:1" }, [
           e(
             "div",
-            { style: "font-weight:800;font-size:15px;color:#E2E8F0" },
+            { style: "font-weight:800;font-size:15px;color:var(--c-text)" },
             emp?.name || "עובד לא ידוע"
           ),
-          e("div", { style: "font-size:11px;color:#64748B" }, blocks.length + " חסימות"),
+          e("div", { style: "font-size:11px;color:var(--c-muted)" }, blocks.length + " חסימות"),
         ]),
       ])
     );
@@ -3114,7 +3167,7 @@ export function viewManagerBlocks() {
             "div",
             {
               style:
-                "background:#1E293B;border:1px solid " +
+                "background:var(--c-surface);border:1px solid " +
                 (sh?.color || "#64748B") +
                 "44;border-radius:10px;padding:8px 12px;opacity:" +
                 (isPast ? "0.5" : "1"),
@@ -3144,7 +3197,7 @@ export function viewManagerBlocks() {
           "div",
           {
             style:
-              "margin-top:8px;background:#F59E0B11;border:1px solid #F59E0B33;border-radius:8px;padding:8px 12px;font-size:12px;color:#FCD34D;font-style:italic",
+              "margin-top:8px;background:#F59E0B11;border:1px solid #F59E0B33;border-radius:8px;padding:8px 12px;font-size:12px;color:var(--t-amber);font-style:italic",
           },
           "💬 " + empNote
         )
@@ -3225,7 +3278,9 @@ export async function loadQualificationHistory() {
 // ══════════════════════════════════════════════════════
 export function viewAnalytics() {
   const wrap = e("div");
-  wrap.appendChild(div("page-title", ["📊 אנליטיקה"], { style: "margin-bottom:16px" }));
+  wrap.appendChild(
+    pageHero({ icon: "📊", title: "אנליטיקה", sub: "שעות, איזון עומסים ומגמות", accent: "#EC4899" })
+  );
 
   // Period picker (last 1/3/6 months)
   if (!S.analyticsPeriod) S.analyticsPeriod = 3;
@@ -3242,7 +3297,7 @@ export function viewAnalytics() {
           render();
         },
         {
-          style: `flex:1;padding:10px;border-radius:10px;border:1px solid ${sel ? "#3B82F6" : "#334155"};background:${sel ? "#3B82F622" : "#1E293B"};color:${sel ? "#60A5FA" : "#64748B"};font-family:inherit;font-weight:700;font-size:13px`,
+          style: `flex:1;padding:10px;border-radius:10px;border:1px solid ${sel ? "#3B82F6" : "var(--c-line)"};background:${sel ? "#3B82F622" : "var(--c-surface)"};color:${sel ? "var(--t-blue)" : "var(--c-muted)"};font-family:inherit;font-weight:700;font-size:13px`,
         }
       )
     );
@@ -3259,7 +3314,11 @@ export function viewAnalytics() {
     });
     wrap.appendChild(
       div("card", [
-        e("div", { style: "text-align:center;padding:40px;color:#64748B" }, "טוען נתונים..."),
+        e(
+          "div",
+          { style: "text-align:center;padding:40px;color:var(--c-muted)" },
+          "טוען נתונים..."
+        ),
       ])
     );
     return wrap;
@@ -3272,7 +3331,7 @@ export function viewAnalytics() {
       div("card", [
         e(
           "div",
-          { style: "text-align:center;padding:40px;color:#64748B" },
+          { style: "text-align:center;padding:40px;color:var(--c-muted)" },
           "אין משמרות מפורסמות בתקופה זו"
         ),
       ])
@@ -3292,12 +3351,13 @@ export function viewAnalytics() {
             { style: "font-size:22px;font-weight:900;color:#3B82F6" },
             String(totalShiftsAll)
           ),
-          e("div", { style: "font-size:11px;color:#64748B;margin-top:2px" }, "סה״כ שיבוצים"),
+          e("div", { style: "font-size:11px;color:var(--c-muted);margin-top:2px" }, "סה״כ שיבוצים"),
         ]),
         e(
           "div",
           {
-            style: "text-align:center;border-right:1px solid #334155;border-left:1px solid #334155",
+            style:
+              "text-align:center;border-right:1px solid var(--c-line);border-left:1px solid var(--c-line)",
           },
           [
             e(
@@ -3305,12 +3365,16 @@ export function viewAnalytics() {
               { style: "font-size:22px;font-weight:900;color:#10B981" },
               String(data.rows.length)
             ),
-            e("div", { style: "font-size:11px;color:#64748B;margin-top:2px" }, "עובדים פעילים"),
+            e(
+              "div",
+              { style: "font-size:11px;color:var(--c-muted);margin-top:2px" },
+              "עובדים פעילים"
+            ),
           ]
         ),
         e("div", { style: "text-align:center" }, [
           e("div", { style: "font-size:22px;font-weight:900;color:#F59E0B" }, String(avgPerEmp)),
-          e("div", { style: "font-size:11px;color:#64748B;margin-top:2px" }, "ממוצע לעובד"),
+          e("div", { style: "font-size:11px;color:var(--c-muted);margin-top:2px" }, "ממוצע לעובד"),
         ]),
       ]),
     ])
@@ -3320,7 +3384,7 @@ export function viewAnalytics() {
   const breakdownCard = div("card", [
     e(
       "div",
-      { style: "font-weight:800;font-size:15px;color:#E2E8F0;margin-bottom:14px" },
+      { style: "font-weight:800;font-size:15px;color:var(--c-text);margin-bottom:14px" },
       "🎯 פילוח לפי סוג משמרת"
     ),
   ]);
@@ -3338,7 +3402,7 @@ export function viewAnalytics() {
       "div",
       {
         style:
-          "background:#0F172A;border:1px solid #1E293B;border-radius:12px;padding:12px;margin-bottom:10px",
+          "background:var(--c-bg);border:1px solid var(--c-surface);border-radius:12px;padding:12px;margin-bottom:10px",
       },
       [
         e(
@@ -3350,7 +3414,7 @@ export function viewAnalytics() {
           [
             e("div", { style: "display:flex;align-items:center;gap:8px" }, [
               e("span", { style: "width:10px;height:10px;border-radius:50%;background:" + col }),
-              e("span", { style: "font-weight:700;font-size:14px;color:#E2E8F0" }, emp.name),
+              e("span", { style: "font-weight:700;font-size:14px;color:var(--c-text)" }, emp.name),
             ]),
             e("span", { style: "font-weight:900;font-size:16px;color:" + col }, String(total)),
           ]
@@ -3360,7 +3424,7 @@ export function viewAnalytics() {
           "div",
           {
             style:
-              "display:flex;gap:4px;height:10px;background:#1E293B;border-radius:5px;overflow:hidden;margin-bottom:6px",
+              "display:flex;gap:4px;height:10px;background:var(--c-surface);border-radius:5px;overflow:hidden;margin-bottom:6px",
           },
           [
             row.morning > 0
@@ -3391,7 +3455,7 @@ export function viewAnalytics() {
         ),
         e(
           "div",
-          { style: "display:flex;flex-wrap:wrap;gap:8px;font-size:11px;color:#94A3B8" },
+          { style: "display:flex;flex-wrap:wrap;gap:8px;font-size:11px;color:var(--c-text2)" },
           [
             row.morning > 0 ? e("span", {}, `🌅 ${row.morning}`) : null,
             row.morning2 > 0 ? e("span", {}, `☀️ ${row.morning2}`) : null,
@@ -3417,7 +3481,7 @@ export function viewAnalytics() {
     const weekendCard = div("card", [
       e(
         "div",
-        { style: "font-weight:800;font-size:15px;color:#E2E8F0;margin-bottom:14px" },
+        { style: "font-weight:800;font-size:15px;color:var(--c-text);margin-bottom:14px" },
         "🎌 איזון סופי שבוע"
       ),
     ]);
@@ -3430,12 +3494,12 @@ export function viewAnalytics() {
           "div",
           {
             style:
-              "display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid #1E293B",
+              "display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--c-surface)",
           },
           [
             e("div", { style: "display:flex;align-items:center;gap:8px" }, [
               e("span", { style: "width:8px;height:8px;border-radius:50%;background:" + col }),
-              e("span", { style: "font-size:13px;color:#E2E8F0" }, emp.name),
+              e("span", { style: "font-size:13px;color:var(--c-text)" }, emp.name),
             ]),
             e(
               "div",
@@ -3475,7 +3539,7 @@ export function viewAnalytics() {
     const nightCard = div("card", [
       e(
         "div",
-        { style: "font-weight:800;font-size:15px;color:#E2E8F0;margin-bottom:14px" },
+        { style: "font-weight:800;font-size:15px;color:var(--c-text);margin-bottom:14px" },
         "🌙 איזון לילות"
       ),
     ]);
@@ -3488,12 +3552,12 @@ export function viewAnalytics() {
           "div",
           {
             style:
-              "display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid #1E293B",
+              "display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--c-surface)",
           },
           [
             e("div", { style: "display:flex;align-items:center;gap:8px" }, [
               e("span", { style: "width:8px;height:8px;border-radius:50%;background:" + col }),
-              e("span", { style: "font-size:13px;color:#E2E8F0" }, emp.name),
+              e("span", { style: "font-size:13px;color:var(--c-text)" }, emp.name),
             ]),
             e(
               "div",
@@ -3521,7 +3585,7 @@ export function viewAnalytics() {
   const verdictCard = div("card", [
     e(
       "div",
-      { style: "font-weight:800;font-size:15px;color:#E2E8F0;margin-bottom:12px" },
+      { style: "font-weight:800;font-size:15px;color:var(--c-text);margin-bottom:12px" },
       "⚖️ מדדי איזון"
     ),
     e("div", { style: "display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px" }, [
@@ -3538,10 +3602,10 @@ export function viewAnalytics() {
             },
             String(spread)
           ),
-          e("div", { style: "font-size:10px;color:#94A3B8;margin-top:4px" }, "פער סה״כ"),
+          e("div", { style: "font-size:10px;color:var(--c-text2);margin-top:4px" }, "פער סה״כ"),
           e(
             "div",
-            { style: "font-size:9px;color:#64748B;margin-top:2px" },
+            { style: "font-size:9px;color:var(--c-muted);margin-top:2px" },
             spread <= 3 ? "מצוין ✓" : spread <= 6 ? "סביר" : "גבוה"
           ),
         ]
@@ -3559,10 +3623,10 @@ export function viewAnalytics() {
             },
             String(nightSpread)
           ),
-          e("div", { style: "font-size:10px;color:#94A3B8;margin-top:4px" }, "פער לילות"),
+          e("div", { style: "font-size:10px;color:var(--c-text2);margin-top:4px" }, "פער לילות"),
           e(
             "div",
-            { style: "font-size:9px;color:#64748B;margin-top:2px" },
+            { style: "font-size:9px;color:var(--c-muted);margin-top:2px" },
             nightSpread <= 2 ? "מצוין ✓" : nightSpread <= 4 ? "סביר" : "גבוה"
           ),
         ]
@@ -3580,10 +3644,10 @@ export function viewAnalytics() {
             },
             String(weekendSpread)
           ),
-          e("div", { style: "font-size:10px;color:#94A3B8;margin-top:4px" }, "פער סופ״ש"),
+          e("div", { style: "font-size:10px;color:var(--c-text2);margin-top:4px" }, "פער סופ״ש"),
           e(
             "div",
-            { style: "font-size:9px;color:#64748B;margin-top:2px" },
+            { style: "font-size:9px;color:var(--c-muted);margin-top:2px" },
             weekendSpread <= 1 ? "מצוין ✓" : weekendSpread <= 2 ? "סביר" : "גבוה"
           ),
         ]
@@ -3654,7 +3718,14 @@ export async function loadAnalyticsData(months) {
 
 export function viewQualifications() {
   const wrap = e("div");
-  wrap.appendChild(div("page-title", ["🎯 כשירות עובדים"], { style: "margin-bottom:16px" }));
+  wrap.appendChild(
+    pageHero({
+      icon: "🎯",
+      title: "כשירות עובדים",
+      sub: "מי מוסמך לאיזו משמרת ומערכת",
+      accent: "#F59E0B",
+    })
+  );
 
   const quals = S.qualifications || { systems: {}, shifts: {} };
   const systems = S.systems || [];
@@ -3681,12 +3752,12 @@ export function viewQualifications() {
           e("div", { style: "font-size:48px;margin-bottom:12px" }, "🎯"),
           e(
             "div",
-            { style: "font-weight:800;font-size:18px;color:#94A3B8;margin-bottom:8px" },
+            { style: "font-weight:800;font-size:18px;color:var(--c-text2);margin-bottom:8px" },
             "לא מוגדרת כשירות"
           ),
           e(
             "div",
-            { style: "font-size:13px;color:#64748B;margin-bottom:20px" },
+            { style: "font-size:13px;color:var(--c-muted);margin-bottom:20px" },
             "קודם הוסף מערכות והגדר ימי כשירות בהגדרות"
           ),
           btn("btn-add", "עבור להגדרות →", () => {
@@ -3766,7 +3837,7 @@ export function viewQualifications() {
               { style: "font-size:24px;font-weight:900;color:#EF4444" },
               String(totalExpired)
             ),
-            e("div", { style: "font-size:11px;color:#FCA5A5;font-weight:700" }, "❌ פג"),
+            e("div", { style: "font-size:11px;color:var(--t-red);font-weight:700" }, "❌ פג"),
           ]
         ),
         e(
@@ -3781,7 +3852,11 @@ export function viewQualifications() {
               { style: "font-size:24px;font-weight:900;color:#F59E0B" },
               String(totalWarning)
             ),
-            e("div", { style: "font-size:11px;color:#FCD34D;font-weight:700" }, "⚠️ עומד לפוג"),
+            e(
+              "div",
+              { style: "font-size:11px;color:var(--t-amber);font-weight:700" },
+              "⚠️ עומד לפוג"
+            ),
           ]
         ),
         e(
@@ -3796,7 +3871,7 @@ export function viewQualifications() {
               { style: "font-size:24px;font-weight:900;color:#10B981" },
               String(S.employees.length)
             ),
-            e("div", { style: "font-size:11px;color:#34D399;font-weight:700" }, "👥 עובדים"),
+            e("div", { style: "font-size:11px;color:var(--t-green);font-weight:700" }, "👥 עובדים"),
           ]
         ),
       ]
@@ -3835,11 +3910,11 @@ export function viewQualifications() {
         {
           style:
             "padding:8px 14px;border-radius:8px;border:1px solid " +
-            (isActive ? "#3B82F6" : "#334155") +
+            (isActive ? "#3B82F6" : "var(--c-line)") +
             ";background:" +
-            (isActive ? "#3B82F622" : "#1E293B") +
+            (isActive ? "#3B82F622" : "var(--c-surface)") +
             ";color:" +
-            (isActive ? "#60A5FA" : "#94A3B8") +
+            (isActive ? "var(--t-blue)" : "var(--c-text2)") +
             ";font-family:inherit;font-weight:700;font-size:12px;cursor:pointer",
           onclick: () => {
             S.qualFilter = f.id;
@@ -3895,7 +3970,7 @@ export function viewQualifications() {
 
     const empCard = e("div", {
       style:
-        "background:#1E293B;border:1px solid " +
+        "background:var(--c-surface);border:1px solid " +
         cardBorder +
         ";border-radius:14px;padding:14px;margin-bottom:12px",
     });
@@ -3921,10 +3996,10 @@ export function viewQualifications() {
             .slice(0, 2)
         ),
         e("div", { style: "flex:1" }, [
-          e("div", { style: "font-weight:800;font-size:15px;color:#E2E8F0" }, emp.name),
+          e("div", { style: "font-weight:800;font-size:15px;color:var(--c-text)" }, emp.name),
           e(
             "div",
-            { style: "font-size:11px;color:#64748B;margin-top:2px" },
+            { style: "font-size:11px;color:var(--c-muted);margin-top:2px" },
             (expiredCount > 0 ? "❌ " + expiredCount + " פג · " : "") +
               (warnCount > 0 ? "⚠️ " + warnCount + " קרוב · " : "") +
               (allQuals.length - expiredCount - warnCount) +
@@ -3938,7 +4013,7 @@ export function viewQualifications() {
       empCard.appendChild(
         e(
           "div",
-          { style: "color:#64748B;font-size:12px;padding:8px;text-align:center" },
+          { style: "color:var(--c-muted);font-size:12px;padding:8px;text-align:center" },
           "אין פריטים שמתאימים לסינון"
         )
       );
@@ -3950,7 +4025,7 @@ export function viewQualifications() {
             "div",
             {
               style:
-                "background:#0F172A;border:1px solid " +
+                "background:var(--c-bg);border:1px solid " +
                 q.status.color +
                 "44;border-radius:10px;padding:8px 12px;min-width:140px",
             },
@@ -3965,7 +4040,7 @@ export function viewQualifications() {
               ]),
               e(
                 "div",
-                { style: "font-size:10px;color:#64748B" },
+                { style: "font-size:10px;color:var(--c-muted)" },
                 q.lastDate
                   ? "אחרון: " + fmtDate(q.lastDate) + " (" + q.since + " ימים)"
                   : "מעולם לא בוצע"

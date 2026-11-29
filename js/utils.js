@@ -351,3 +351,32 @@ export function israelTodayIso() {
 export function israelYear() {
   return israelNow().getFullYear();
 }
+
+/**
+ * Page hero: gradient header card with an icon tile, title and subtitle.
+ * Styles live under .eh-phero in styles.css.
+ * @param {{icon:string,title:string,sub?:any,accent?:string,side?:any}} o
+ */
+export function pageHero(o) {
+  const c = o.accent || "#6366F1";
+  return e("div", { class: "eh-phero", style: `--ph-c:${c};--ph-glow:${c}59` }, [
+    e("div", { class: "eh-phero-icon" }, o.icon),
+    e("div", { class: "eh-phero-text" }, [
+      e("div", { class: "eh-phero-title" }, o.title),
+      o.sub ? e("div", { class: "eh-phero-sub" }, o.sub) : null,
+    ]),
+    o.side ? e("div", { class: "eh-phero-side" }, o.side) : null,
+  ]);
+}
+
+/**
+ * Title block for a .section-header row (the row itself is styled as a hero
+ * card in CSS, so the action buttons stay where they were).
+ * @param {string} icon @param {string} title @param {string} accent
+ */
+export function pageTitle(icon, title, accent) {
+  return e("div", { class: "ph-title", style: `--ph-c:${accent}` }, [
+    e("div", { class: "eh-phero-icon" }, icon),
+    e("div", { class: "eh-phero-title" }, title),
+  ]);
+}

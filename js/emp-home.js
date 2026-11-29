@@ -19,7 +19,7 @@
 import { S } from "./state.js";
 import { sb } from "./sb.js";
 import { render } from "./main.js";
-import { e, div, getWeekDates, today, israelNow } from "./utils.js";
+import { e, div, getWeekDates, today, israelNow, pageHero } from "./utils.js";
 import { DAYS, ec, getHoliday, getShiftsForDate } from "./constants.js";
 import { empIdx, fmtDate, getTimeBasedGreeting, isFeatureEnabled } from "./helpers.js";
 import { getActiveProfile } from "./roles.js";
@@ -188,7 +188,7 @@ function nextShiftCard(emp) {
     "div",
     {
       class: "eh-next",
-      style: `background:linear-gradient(135deg,${rgba(c, 0.2)},${rgba(c, 0.05)});border-color:${rgba(c, 0.38)};box-shadow:0 22px 50px -22px ${rgba(c, 0.55)},0 1px 0 rgba(255,255,255,0.08) inset`,
+      style: `background:linear-gradient(135deg,${rgba(c, 0.2)},${rgba(c, 0.05)});border-color:${rgba(c, 0.38)};box-shadow:0 22px 50px -22px ${rgba(c, 0.55)},0 1px 0 rgba(var(--rgb-ink),0.08) inset`,
     },
     [
       e("div", {
@@ -434,7 +434,7 @@ function upcomingList(emp, myShifts, wd) {
         "div",
         {
           class: "eh-row" + (isToday ? " is-today" : ""),
-          style: `--row-c:${shift.color};background:linear-gradient(270deg,${rgba(shift.color, 0.1)},rgba(15,23,42,0.6) 60%)`,
+          style: `--row-c:${shift.color};background:linear-gradient(270deg,${rgba(shift.color, 0.1)},rgba(var(--rgb-bg),0.6) 60%)`,
         },
         [
           e("div", { class: "eh-row-date", style: `color:${shift.color}` }, [
@@ -555,21 +555,7 @@ export function renderEmpHome(wrap, emp) {
 // instead of a bare title.
 // ═══════════════════════════════════════════════════════════════════════
 
-/**
- * Page hero for an employee tab.
- * @param {{icon:string,title:string,sub?:any,accent?:string,side?:any}} o
- */
-export function empPageHero(o) {
-  const c = o.accent || "#6366F1";
-  return e("div", { class: "eh-phero", style: `--ph-c:${c};--ph-glow:${rgba(c, 0.35)}` }, [
-    e("div", { class: "eh-phero-icon" }, o.icon),
-    e("div", { class: "eh-phero-text" }, [
-      e("div", { class: "eh-phero-title" }, o.title),
-      o.sub ? e("div", { class: "eh-phero-sub" }, o.sub) : null,
-    ]),
-    o.side ? e("div", { class: "eh-phero-side" }, o.side) : null,
-  ]);
-}
+export const empPageHero = pageHero;
 
 /** Deadline countdown text for the blocks tab. */
 export function deadlineText(deadlineDate) {

@@ -220,12 +220,12 @@ export function viewPasswordReset() {
       e("div", { style: "font-size:46px;margin-bottom:12px" }, "🔑"),
       e(
         "div",
-        { style: "font-weight:900;font-size:26px;color:#F8FAFC;margin-bottom:8px" },
+        { style: "font-weight:900;font-size:26px;color:var(--c-strongest);margin-bottom:8px" },
         "איפוס סיסמה"
       ),
       e(
         "div",
-        { style: "font-size:13px;color:#94A3B8" },
+        { style: "font-size:13px;color:var(--c-text2)" },
         "בחר סיסמה חדשה ל-" + (S.resetUserEmail || "חשבון שלך")
       ),
     ])
@@ -251,7 +251,7 @@ export function viewPasswordReset() {
   card.appendChild(
     e(
       "div",
-      { style: "font-size:11px;color:#64748B;margin-bottom:12px;line-height:1.5" },
+      { style: "font-size:11px;color:var(--c-muted);margin-bottom:12px;line-height:1.5" },
       "💡 לפחות 10 תווים"
     )
   );
@@ -304,7 +304,7 @@ export function viewPasswordReset() {
         "a",
         {
           href: "#",
-          style: "color:#64748B;font-size:13px;text-decoration:underline",
+          style: "color:var(--c-muted);font-size:13px;text-decoration:underline",
           onclick: async (ev) => {
             ev.preventDefault();
             await sb.auth.signOut();

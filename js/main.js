@@ -26,6 +26,7 @@
 // Side-effect import: initializes Sentry if VITE_SENTRY_DSN is set at build.
 // Loaded first so a crash in any later module import still gets reported.
 import "./sentry.js";
+import "./theme.js";
 import { S, persistAvailDraft, persistOfflineCache } from "./state.js";
 import {
   loadAvailSubmissions,
@@ -151,6 +152,36 @@ export function _onTouchEnd(e) {
   }
 }
 
+let _lastViewKey = "";
+let _lastToast = null;
+let _countUpPending = false;
+const _reduceMotion =
+  typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// Animate KPI numbers from 0 up to their value (integers and one-decimal values).
+function countUpKpis(root) {
+  if (_reduceMotion) return;
+  root.querySelectorAll(".kpi-val").forEach((el) => {
+    const txt = (el.textContent || "").trim();
+    if (!/^\d+(\.\d)?$/.test(txt)) return;
+    const target = parseFloat(txt);
+    if (!target) return;
+    const dec = txt.includes(".") ? 1 : 0;
+    const t0 = performance.now();
+    const dur = 700;
+    const step = (now) => {
+      if (!el.isConnected) return;
+      const p = Math.min(1, (now - t0) / dur);
+      const eased = 1 - Math.pow(1 - p, 3);
+      el.textContent = (target * eased).toFixed(dec);
+      if (p < 1) requestAnimationFrame(step);
+      else el.textContent = txt;
+    };
+    el.textContent = (0).toFixed(dec);
+    requestAnimationFrame(step);
+  });
+}
+
 export function render() {
   // Persist current avail-draft (cheap; no-op when nothing to save).
   persistAvailDraft();
@@ -193,7 +224,7 @@ export function render() {
             role: "status",
             "aria-live": "polite",
             style:
-              "background:linear-gradient(90deg,#EF444422,#F9731622);border-bottom:1px solid #EF444455;padding:10px 16px;display:flex;align-items:center;justify-content:center;gap:10px;font-size:13px;color:#FCA5A5;font-weight:600",
+              "background:linear-gradient(90deg,#EF444422,#F9731622);border-bottom:1px solid #EF444455;padding:10px 16px;display:flex;align-items:center;justify-content:center;gap:10px;font-size:13px;color:var(--t-red);font-weight:600",
           },
           [
             e("span", { style: "font-size:18px" }, "📡"),
@@ -209,6 +240,14 @@ export function render() {
       );
     }
     const main = div("main");
+    // Entrance animation only when the screen actually changes — render() runs
+    // on every state change, and re-animating then would feel jittery.
+    const viewKey = S.view + "/" + (S.view === "empview" ? S.empViewTab : "");
+    if (viewKey !== _lastViewKey) {
+      main.classList.add("view-enter");
+      _countUpPending = true;
+    }
+    _lastViewKey = viewKey;
 
     if (S.view === "home") main.appendChild(viewHome());
     else if (S.view === "schedule" && !isManager()) {
@@ -286,7 +325,7 @@ export function render() {
       const btn2 = e(
         "button",
         {
-          style: `flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:10px 4px 8px;border:none;border-top:2px solid ${isActive ? "#3B82F6" : "transparent"};background:transparent;color:${isActive ? "#3B82F6" : "#64748B"};font-family:inherit;cursor:pointer;position:relative;min-height:56px;transition:color 0.15s`,
+          style: `flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:10px 4px 8px;border:none;border-top:2px solid ${isActive ? "#3B82F6" : "transparent"};background:transparent;color:${isActive ? "#3B82F6" : "var(--c-muted)"};font-family:inherit;cursor:pointer;position:relative;min-height:56px;transition:color 0.15s`,
           onclick: () => {
             if (t.id === "swaps_nav") {
               S.view = "empview";
@@ -342,7 +381,7 @@ export function render() {
     const toastEl = e(
       "div",
       {
-        class: "toast" + (isErr ? " err" : ""),
+        class: "toast" + (isErr ? " err" : "") + (S.toast !== _lastToast ? " is-new" : ""),
         role: "status",
         "aria-live": isErr ? "assertive" : "polite",
         "aria-atomic": "true",
@@ -356,7 +395,7 @@ export function render() {
               {
                 class: "toast-close",
                 style:
-                  "background:rgba(255,255,255,0.18);border:1px solid rgba(255,255,255,0.3);padding:4px 12px;border-radius:8px;color:white;font-weight:700;font-size:12px;margin-left:8px",
+                  "background:rgba(var(--rgb-ink),0.18);border:1px solid rgba(var(--rgb-ink),0.3);padding:4px 12px;border-radius:8px;color:white;font-weight:700;font-size:12px;margin-left:8px",
                 onclick: async () => {
                   const fn = S.toast.undo;
                   S.toast = null;
@@ -491,6 +530,12 @@ export function render() {
       }
     }
   });
+
+  _lastToast = S.toast;
+  if (_countUpPending) {
+    _countUpPending = false;
+    countUpKpis(app);
+  }
 
   // Parse emoji → SVG via Twemoji (if loaded). Guarantees colorful emoji on every
   // platform including Windows without Segoe UI Emoji / Linux / ChromeOS.
