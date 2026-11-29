@@ -40,7 +40,7 @@ import {
 import { S } from "./state.js";
 import { sb } from "./sb.js";
 import { render } from "./main.js";
-import { isManager } from "./roles.js";
+import { getActiveProfile, isManager } from "./roles.js";
 import { getEmp } from "./memo.js";
 import {
   BLOCK_SHIFTS,
@@ -2277,6 +2277,64 @@ export function viewCalendar() {
 export function viewEmpSettings() {
   const wrap = e("div");
   wrap.appendChild(div("page-title", ["⚙️ הגדרות"], { style: "margin-bottom:16px" }));
+
+  // Calendar reminder before each shift. When the final schedule is published an
+  // .ics file is attached to the email; this picks whether / how early the device
+  // alarm fires. Saved to profiles.shift_reminder_minutes. (Moved here from the
+  // employee home screen, where it used to occupy the top of the page.)
+  {
+    const me = getActiveProfile();
+    if (me) {
+      const currentMin = me.shift_reminder_minutes ?? null;
+      const options = [
+        { val: "", lbl: "ללא תזכורת" },
+        { val: "15", lbl: "15 דק' לפני" },
+        { val: "30", lbl: "30 דק' לפני" },
+        { val: "60", lbl: "שעה לפני" },
+        { val: "120", lbl: "שעתיים לפני" },
+        { val: "1440", lbl: "יום לפני" },
+      ];
+      const sel = e("select", {
+        class: "fi",
+        onchange: async (ev) => {
+          const v = ev.target.value;
+          const newVal = v === "" ? null : parseInt(v);
+          const { error } = await sb
+            .from("profiles")
+            .update({ shift_reminder_minutes: newVal })
+            .eq("id", me.id);
+          if (error) {
+            toast(friendlyError(error), "err");
+            return;
+          }
+          me.shift_reminder_minutes = newVal;
+          const inList = S.employees.find((x) => x.id === me.id);
+          if (inList) inList.shift_reminder_minutes = newVal;
+          toast("נשמר ✓");
+        },
+      });
+      options.forEach((o) =>
+        sel.appendChild(
+          e(
+            "option",
+            { value: o.val, selected: String(currentMin ?? "") === o.val ? "selected" : null },
+            o.lbl
+          )
+        )
+      );
+      wrap.appendChild(
+        div("card", [
+          e("div", { class: "card-title" }, "🔔 תזכורת ליומן לפני משמרת"),
+          e(
+            "div",
+            { style: "font-size:12px;color:#64748B;margin-bottom:10px;line-height:1.5" },
+            "כשסידור סופי מפורסם, מצורף למייל קובץ ליומן. בחר/י אם להוסיף תזכורת אוטומטית לכל משמרת."
+          ),
+          sel,
+        ])
+      );
+    }
+  }
 
   // Change password
   const passCard = div("card", [e("div", { class: "card-title" }, "🔐 שינוי סיסמה")]);

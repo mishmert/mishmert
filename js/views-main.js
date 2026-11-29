@@ -82,6 +82,7 @@ import {
   loadVacations,
 } from "./data.js";
 import { runSmartSchedule } from "./scheduler.js";
+import { renderEmpHome } from "./emp-home.js";
 import { canRedo, canUndo, pushScheduleHistory, redoSchedule, undoSchedule } from "./history.js";
 import {
   addEmployee,
@@ -4929,8 +4930,8 @@ export function viewEmpView() {
   if (selfOnly && !S.empViewId) S.empViewId = S.user.id;
 
   if (selfOnly) {
-    // Employee sees only their own data — no picker
-    wrap.appendChild(div("page-title", ["📋 המשמרות שלי"], { style: "margin-bottom:14px" }));
+    // Employee sees only their own data — no picker. The home tab's hero
+    // greeting replaces the old page title + profile card.
   } else {
     // Manager sees picker for all employees + test mode toggle
     wrap.appendChild(
@@ -4995,45 +4996,46 @@ export function viewEmpView() {
   const weekStart = wd[0];
   const isPublished = S.publishedWeeks.has(weekStart);
 
-  // Emp card
-  wrap.appendChild(
-    e(
-      "div",
-      {
-        style: `background:#1E293B;border:1px solid ${col}44;border-radius:16px;padding:18px;margin-bottom:14px`,
-      },
-      [
-        e("div", { style: "display:flex;align-items:center;gap:14px" }, [
-          e(
-            "div",
-            {
-              style: `width:48px;height:48px;border-radius:14px;background:${col}22;border:1px solid ${col}44;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:18px;color:${col};flex-shrink:0`,
-            },
-            emp.name
-              .split(" ")
-              .map((n) => n[0])
-              .join("")
-              .slice(0, 2)
-          ),
-          e("div", { style: "flex:1" }, [
-            e("div", { style: "font-weight:800;font-size:17px;color:#E2E8F0" }, emp.name),
+  // Emp card — manager preview only (employees see the hero greeting instead)
+  if (!selfOnly)
+    wrap.appendChild(
+      e(
+        "div",
+        {
+          style: `background:#1E293B;border:1px solid ${col}44;border-radius:16px;padding:18px;margin-bottom:14px`,
+        },
+        [
+          e("div", { style: "display:flex;align-items:center;gap:14px" }, [
             e(
               "div",
-              { style: "font-size:12px;color:#64748B;margin-top:2px" },
-              emp.role === "admin" || emp.role === "manager" ? "מנהל" : "עובד"
+              {
+                style: `width:48px;height:48px;border-radius:14px;background:${col}22;border:1px solid ${col}44;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:18px;color:${col};flex-shrink:0`,
+              },
+              emp.name
+                .split(" ")
+                .map((n) => n[0])
+                .join("")
+                .slice(0, 2)
             ),
-            emp.email
-              ? e(
-                  "div",
-                  { style: "font-size:11px;color:#475569;margin-top:2px" },
-                  "✉️ " + emp.email
-                )
-              : null,
+            e("div", { style: "flex:1" }, [
+              e("div", { style: "font-weight:800;font-size:17px;color:#E2E8F0" }, emp.name),
+              e(
+                "div",
+                { style: "font-size:12px;color:#64748B;margin-top:2px" },
+                emp.role === "admin" || emp.role === "manager" ? "מנהל" : "עובד"
+              ),
+              emp.email
+                ? e(
+                    "div",
+                    { style: "font-size:11px;color:#475569;margin-top:2px" },
+                    "✉️ " + emp.email
+                  )
+                : null,
+            ]),
           ]),
-        ]),
-      ]
-    )
-  );
+        ]
+      )
+    );
 
   // Test mode banner
   if (S.testAsEmployee) {
@@ -5154,7 +5156,7 @@ export function viewEmpView() {
 
   // Tabs
   const tabs = [
-    ["shifts", "📋 המשמרות שלי"],
+    ["shifts", "🏠 בית"],
     ["schedule", "📅 סידור"],
     ["mymonth", "📆 החודש שלי"],
     ["avail", "🚫 חסימה"],
@@ -5175,613 +5177,8 @@ export function viewEmpView() {
   );
 
   if (S.empViewTab === "shifts") {
-    // Preload the current + next week into S.schedule (merge, never overwrite other weeks)
-    // so the "Next Shift" countdown card has access to the real upcoming shifts even when
-    // the user navigates to a different week-offset. Runs once per tab-open, then caches.
-    if (!S._nextShiftPreloaded || Date.now() - S._nextShiftPreloaded > 60000) {
-      S._nextShiftPreloaded = Date.now();
-      (async () => {
-        try {
-          const needDates = [getWeekDates(0)[0], getWeekDates(1)[0]];
-          const { data: scheds } = await sb
-            .from("schedules")
-            .select("id,week_start")
-            .eq("business_id", S.profile.business_id)
-            .eq("published", true)
-            .in("week_start", needDates);
-          const schedIds = (scheds || []).map((s) => s.id);
-          if (schedIds.length === 0) return;
-          const { data: assigns } = await sb
-            .from("assignments")
-            .select("date,shift,employee_id,custom_start,custom_end")
-            .in("schedule_id", schedIds)
-            .eq("employee_id", emp.id);
-          let changed = false;
-          (assigns || []).forEach((a) => {
-            if (!S.schedule[a.date]) S.schedule[a.date] = {};
-            if (!S.schedule[a.date][a.shift]) S.schedule[a.date][a.shift] = [];
-            if (!S.schedule[a.date][a.shift].includes(a.employee_id)) {
-              S.schedule[a.date][a.shift].push(a.employee_id);
-              changed = true;
-            }
-            if (a.custom_start && a.custom_end) {
-              S.customHours[a.date + "|" + a.shift + "|" + a.employee_id] = {
-                start: a.custom_start.slice(0, 5),
-                end: a.custom_end.slice(0, 5),
-              };
-            }
-          });
-          if (changed) render();
-        } catch (err) {
-          console.warn("Next-shift preload failed:", err);
-        }
-      })();
-    }
-
-    // Hero greeting — with gradient accent bar (RTL)
-    {
-      const g = getTimeBasedGreeting();
-      const firstName = (getActiveProfile()?.name || "").split(" ")[0];
-      const dayLabel = new Date().toLocaleDateString("he-IL", {
-        weekday: "long",
-        day: "numeric",
-        month: "long",
-        year: "numeric",
-      });
-      wrap.appendChild(
-        e("div", { style: "position:relative;margin-bottom:24px;padding:4px 0" }, [
-          e("div", {
-            style:
-              "position:absolute;top:6px;right:-22px;bottom:6px;width:4px;border-radius:4px;background:linear-gradient(180deg,#3B82F6 0%,#A855F7 50%,#EC4899 100%);box-shadow:0 0 16px rgba(99,102,241,0.5)",
-          }),
-          e(
-            "div",
-            {
-              style:
-                "font-size:11px;color:#64748B;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;margin-bottom:6px",
-            },
-            dayLabel
-          ),
-          e(
-            "div",
-            {
-              style:
-                "font-weight:900;font-size:32px;letter-spacing:-1.1px;line-height:1.1;background:linear-gradient(180deg,#F8FAFC 0%,#CBD5E1 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text",
-            },
-            g.text + ", " + firstName + " " + g.emoji
-          ),
-        ])
-      );
-    }
-
-    // Per-employee calendar reminder preference. When the final schedule is published,
-    // an .ics file is attached to the email; this picks whether/how early the device
-    // alarm should fire before each shift. Saved to profiles.shift_reminder_minutes.
-    {
-      const myEmpForPref = typeof getActiveProfile === "function" ? getActiveProfile() : emp;
-      if (myEmpForPref) {
-        const currentMin = myEmpForPref.shift_reminder_minutes ?? null;
-        const options = [
-          { val: "", lbl: "ללא תזכורת" },
-          { val: "15", lbl: "15 דק' לפני" },
-          { val: "30", lbl: "30 דק' לפני" },
-          { val: "60", lbl: "שעה לפני" },
-          { val: "120", lbl: "שעתיים לפני" },
-          { val: "1440", lbl: "יום לפני" },
-        ];
-        const sel = e("select", {
-          class: "fi",
-          style: "flex:1",
-          onchange: async (ev) => {
-            const v = ev.target.value;
-            const newVal = v === "" ? null : parseInt(v);
-            const { error } = await sb
-              .from("profiles")
-              .update({ shift_reminder_minutes: newVal })
-              .eq("id", myEmpForPref.id);
-            if (error) {
-              toast(friendlyError(error), "err");
-              return;
-            }
-            myEmpForPref.shift_reminder_minutes = newVal;
-            const empInList = S.employees.find((e2) => e2.id === myEmpForPref.id);
-            if (empInList) empInList.shift_reminder_minutes = newVal;
-            toast("נשמר ✓");
-            render();
-          },
-        });
-        options.forEach((o) => {
-          sel.appendChild(
-            e(
-              "option",
-              { value: o.val, selected: String(currentMin ?? "") === o.val ? "selected" : null },
-              o.lbl
-            )
-          );
-        });
-        wrap.appendChild(
-          div("card", [
-            e("div", { style: "display:flex;align-items:center;gap:10px;margin-bottom:8px" }, [
-              e("span", { style: "font-size:18px" }, "🔔"),
-              e(
-                "div",
-                { style: "font-weight:700;font-size:14px;color:#E2E8F0" },
-                "תזכורת ליומן לפני משמרת"
-              ),
-            ]),
-            e(
-              "div",
-              { style: "font-size:11px;color:#64748B;margin-bottom:10px;line-height:1.5" },
-              "כשסידור סופי מפורסם, מצורף למייל קובץ ליומן. הגדר אם תרצה להוסיף תזכורת אוטומטית לכל משמרת."
-            ),
-            e("div", { style: "display:flex;align-items:center;gap:10px" }, [sel]),
-          ])
-        );
-      }
-    }
-
-    // Check if published for employee
-    const weekStartMyShifts = wd[0];
-    const isPublishedMyShifts =
-      S.publishedWeeks.has(weekStartMyShifts) ||
-      S.publishedInitial?.has(weekStartMyShifts) ||
-      S.schedPublishType?.[weekStartMyShifts];
-    const isRealEmp2 = S.profile?.role === "employee" || S.testAsEmployee;
-
-    // My shifts this week
-    const myShifts = [];
-    if (!isRealEmp2 || isPublishedMyShifts) {
-      wd.forEach((date) => {
-        const dayShifts = getShiftsForDate(date);
-        dayShifts.forEach((sh) => {
-          if ((S.schedule[date]?.[sh.id] || []).includes(emp.id)) {
-            const ch = S.customHours[date + "|" + sh.id + "|" + emp.id];
-            myShifts.push({ date, shift: sh, ch });
-          }
-        });
-      });
-    }
-
-    // ── "Next Shift" hero card — countdown to upcoming shift ──
-    // IMPORTANT: look at ALL dates in S.schedule (every loaded week), not just the
-    // currently-viewed week — so if the user navigates to a future week, they still
-    // see the real next shift coming up (today/tomorrow), not a shift 4 days away.
-    {
-      const nowMs = Date.now();
-      const upcomingAll = [];
-      Object.keys(S.schedule || {}).forEach((dateStr) => {
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return;
-        const dayShifts = getShiftsForDate(dateStr);
-        dayShifts.forEach((sh) => {
-          if (!(S.schedule[dateStr]?.[sh.id] || []).includes(emp.id)) return;
-          const ch = S.customHours[dateStr + "|" + sh.id + "|" + emp.id];
-          const [sh1, sm1] = (ch?.start || sh.start).split(":").map(Number);
-          const [eh1, em1] = (ch?.end || sh.end).split(":").map(Number);
-          const dt = new Date(dateStr + "T00:00:00");
-          const startMs = dt.getTime() + sh1 * 3600000 + sm1 * 60000;
-          const startMin = sh1 * 60 + sm1;
-          const endMin = eh1 * 60 + em1;
-          let endMs = dt.getTime() + eh1 * 3600000 + em1 * 60000;
-          if (endMin <= startMin) endMs += 86400000;
-          upcomingAll.push({ date: dateStr, shift: sh, ch, startMs, endMs });
-        });
-      });
-      const upcoming = upcomingAll
-        .filter((s) => s.endMs > nowMs)
-        .sort((a, b) => a.startMs - b.startMs);
-
-      const next = upcoming[0];
-      if (next) {
-        const isActive = nowMs >= next.startMs && nowMs < next.endMs;
-        const minsUntil = Math.round((next.startMs - nowMs) / 60000);
-        const minsLeft = Math.round((next.endMs - nowMs) / 60000);
-        const hUntil = Math.floor(minsUntil / 60);
-        const mUntil = minsUntil % 60;
-        const hLeft = Math.floor(minsLeft / 60);
-        const mLeft = minsLeft % 60;
-        const dt = new Date(next.date + "T00:00:00");
-        const dispStart = next.ch?.start || next.shift.start;
-        const dispEnd = next.ch?.end || next.shift.end;
-
-        // Hex → rgba helper
-        const hex = next.shift.color.replace("#", "");
-        const r = parseInt(hex.substring(0, 2), 16);
-        const g = parseInt(hex.substring(2, 4), 16);
-        const b = parseInt(hex.substring(4, 6), 16);
-
-        const heroCard = e(
-          "div",
-          {
-            style: `position:relative;background:linear-gradient(135deg,rgba(${r},${g},${b},0.18),rgba(${r},${g},${b},0.06));border:1px solid rgba(${r},${g},${b},0.35);border-radius:22px;padding:22px;margin-bottom:18px;overflow:hidden;box-shadow:0 20px 50px -20px rgba(${r},${g},${b},0.4),0 1px 0 rgba(255,255,255,0.08) inset`,
-          },
-          [
-            // Decorative blob
-            e("div", {
-              style: `position:absolute;top:-80px;left:-80px;width:220px;height:220px;border-radius:50%;background:radial-gradient(circle,rgba(${r},${g},${b},0.35) 0%,transparent 70%);pointer-events:none`,
-            }),
-            // Status label
-            e(
-              "div",
-              {
-                style:
-                  "display:flex;align-items:center;gap:8px;margin-bottom:12px;position:relative",
-              },
-              [
-                isActive
-                  ? e(
-                      "div",
-                      {
-                        style:
-                          "display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:999px;background:rgba(16,185,129,0.22);border:1px solid rgba(16,185,129,0.4);color:#34D399;font-size:11px;font-weight:800;letter-spacing:0.3px",
-                      },
-                      [
-                        e("span", {
-                          style:
-                            "display:inline-block;width:6px;height:6px;border-radius:50%;background:#34D399;animation:todayPulse 1.8s ease-in-out infinite",
-                        }),
-                        "במשמרת כרגע",
-                      ]
-                    )
-                  : e(
-                      "div",
-                      {
-                        style: `display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:999px;background:rgba(${r},${g},${b},0.22);border:1px solid rgba(${r},${g},${b},0.4);color:${next.shift.color};font-size:11px;font-weight:800;letter-spacing:0.3px`,
-                      },
-                      "המשמרת הבאה"
-                    ),
-              ]
-            ),
-            // Day + shift name
-            e(
-              "div",
-              {
-                style:
-                  "display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;position:relative",
-              },
-              [
-                e("div", {}, [
-                  e(
-                    "div",
-                    { style: "font-size:13px;color:#94A3B8;font-weight:600;letter-spacing:-0.1px" },
-                    DAYS[dt.getDay()] + " · " + dt.getDate() + "/" + (dt.getMonth() + 1)
-                  ),
-                  e(
-                    "div",
-                    {
-                      style: `font-weight:900;font-size:28px;color:${next.shift.color};letter-spacing:-0.8px;line-height:1.1;margin-top:4px`,
-                    },
-                    next.shift.label
-                  ),
-                ]),
-                e("div", { style: "text-align:center" }, [
-                  e(
-                    "div",
-                    {
-                      style: `font-weight:900;font-size:26px;color:#F8FAFC;letter-spacing:-0.5px;direction:ltr`,
-                    },
-                    dispStart + "–" + dispEnd
-                  ),
-                  e(
-                    "div",
-                    {
-                      style:
-                        "font-size:11px;color:#64748B;margin-top:2px;letter-spacing:0.3px;text-transform:uppercase",
-                    },
-                    "שעות"
-                  ),
-                ]),
-              ]
-            ),
-            // Countdown
-            e(
-              "div",
-              {
-                style: `background:rgba(2,6,23,0.4);border:1px solid rgba(${r},${g},${b},0.2);border-radius:14px;padding:14px;display:flex;align-items:center;justify-content:space-between;position:relative`,
-              },
-              [
-                e(
-                  "div",
-                  { style: "font-size:12px;color:#94A3B8;font-weight:600" },
-                  isActive ? "⏱️ נשאר למשמרת" : "⏳ מתחיל בעוד"
-                ),
-                e(
-                  "div",
-                  {
-                    style: `font-weight:900;font-size:22px;color:${next.shift.color};letter-spacing:-0.5px;direction:ltr`,
-                  },
-                  isActive
-                    ? hLeft > 0
-                      ? hLeft + ":" + String(mLeft).padStart(2, "0") + " שעות"
-                      : mLeft + " דקות"
-                    : minsUntil > 1440
-                      ? Math.round(minsUntil / 1440) + " ימים"
-                      : hUntil > 0
-                        ? hUntil + ":" + String(mUntil).padStart(2, "0") + " שעות"
-                        : mUntil + " דקות"
-                ),
-              ]
-            ),
-          ]
-        );
-        wrap.appendChild(heroCard);
-      }
-    }
-
-    // ── Week summary mini-stats ──
-    if (myShifts.length > 0) {
-      const totalHours =
-        myShifts.reduce((sum, s) => {
-          const [sh1, sm1] = (s.ch?.start || s.shift.start).split(":").map(Number);
-          const [eh1, em1] = (s.ch?.end || s.shift.end).split(":").map(Number);
-          let dur = eh1 * 60 + em1 - (sh1 * 60 + sm1);
-          if (dur <= 0) dur += 24 * 60;
-          return sum + dur;
-        }, 0) / 60;
-      const byType = { morning: 0, morning2: 0, afternoon: 0, night: 0 };
-      myShifts.forEach((s) => {
-        if (byType[s.shift.id] !== undefined) byType[s.shift.id]++;
-      });
-
-      wrap.appendChild(
-        e(
-          "div",
-          { style: "display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:18px" },
-          [
-            e(
-              "div",
-              {
-                style:
-                  "background:linear-gradient(180deg,rgba(59,130,246,0.14),rgba(59,130,246,0.04));border:1px solid rgba(59,130,246,0.25);border-radius:14px;padding:14px 10px;text-align:center",
-              },
-              [
-                e(
-                  "div",
-                  {
-                    style:
-                      "font-size:26px;font-weight:900;color:#60A5FA;letter-spacing:-0.8px;line-height:1",
-                  },
-                  String(myShifts.length)
-                ),
-                e(
-                  "div",
-                  {
-                    style:
-                      "font-size:10px;color:#94A3B8;margin-top:6px;letter-spacing:0.3px;text-transform:uppercase;font-weight:600",
-                  },
-                  "משמרות השבוע"
-                ),
-              ]
-            ),
-            e(
-              "div",
-              {
-                style:
-                  "background:linear-gradient(180deg,rgba(16,185,129,0.14),rgba(16,185,129,0.04));border:1px solid rgba(16,185,129,0.25);border-radius:14px;padding:14px 10px;text-align:center",
-              },
-              [
-                e(
-                  "div",
-                  {
-                    style:
-                      "font-size:26px;font-weight:900;color:#34D399;letter-spacing:-0.8px;line-height:1",
-                  },
-                  String(Math.round(totalHours))
-                ),
-                e(
-                  "div",
-                  {
-                    style:
-                      "font-size:10px;color:#94A3B8;margin-top:6px;letter-spacing:0.3px;text-transform:uppercase;font-weight:600",
-                  },
-                  "שעות"
-                ),
-              ]
-            ),
-            e(
-              "div",
-              {
-                style:
-                  "background:linear-gradient(180deg,rgba(99,102,241,0.14),rgba(99,102,241,0.04));border:1px solid rgba(99,102,241,0.25);border-radius:14px;padding:14px 10px;text-align:center",
-              },
-              [
-                e(
-                  "div",
-                  {
-                    style:
-                      "font-size:26px;font-weight:900;color:#A5B4FC;letter-spacing:-0.8px;line-height:1",
-                  },
-                  String(byType.night)
-                ),
-                e(
-                  "div",
-                  {
-                    style:
-                      "font-size:10px;color:#94A3B8;margin-top:6px;letter-spacing:0.3px;text-transform:uppercase;font-weight:600",
-                  },
-                  "לילות"
-                ),
-              ]
-            ),
-          ]
-        )
-      );
-    }
-
-    const card = div("card", [
-      e(
-        "div",
-        {
-          style: "display:flex;justify-content:space-between;align-items:center;margin-bottom:14px",
-        },
-        [
-          e(
-            "div",
-            { style: "font-weight:800;font-size:15px;color:#F1F5F9;letter-spacing:-0.2px" },
-            "🗓️ השבוע"
-          ),
-          e(
-            "div",
-            { style: "font-size:11px;color:#64748B;font-weight:600" },
-            fmtDate(wd[0]) + " — " + fmtDate(wd[6])
-          ),
-        ]
-      ),
-    ]);
-
-    // Add-to-calendar button (only if there are shifts to add)
-    if (myShifts.length > 0 && isFeatureEnabled("calendar_export")) {
-      card.appendChild(
-        e(
-          "button",
-          {
-            style:
-              "width:100%;padding:10px;margin-bottom:12px;background:linear-gradient(135deg,#3B82F6,#6366F1);color:white;border:none;border-radius:10px;font-weight:700;font-size:13px;font-family:inherit;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px",
-            onclick: () => {
-              exportMyShiftsToCalendar(emp.id, S.weekOffset);
-            },
-          },
-          "🗓️ הוסף את המשמרות שלי ליומן"
-        )
-      );
-    }
-
-    if (myShifts.length === 0) {
-      card.appendChild(
-        e("div", { style: "text-align:center;padding:24px;color:#64748B" }, "לא שובצת השבוע")
-      );
-    } else {
-      myShifts.forEach(({ date, shift, ch }) => {
-        const dt = new Date(date + "T00:00:00");
-        const isToday = date === today();
-        const others = (S.schedule[date]?.[shift.id] || [])
-          .filter((id) => id !== emp.id)
-          .map((id) => getEmp(id)?.name.split(" ")[0])
-          .filter(Boolean);
-
-        // Show overlap from morning2 if I'm in morning, or from morning if I'm in morning2
-        let overlapShiftId = null;
-        let overlapLabel = "";
-        if (shift.id === "morning") {
-          overlapShiftId = "morning2";
-          overlapLabel = "בוקר ב׳";
-        } else if (shift.id === "morning2") {
-          overlapShiftId = "morning";
-          overlapLabel = "בוקר";
-        }
-        const overlapEmps = overlapShiftId
-          ? (S.schedule[date]?.[overlapShiftId] || [])
-              .filter((id) => id !== emp.id)
-              .map((id) => getEmp(id)?.name.split(" ")[0])
-              .filter(Boolean)
-          : [];
-
-        card.appendChild(
-          e(
-            "div",
-            {
-              style: `display:flex;align-items:center;gap:12px;background:#0F172A;border-radius:12px;padding:12px 14px;margin-bottom:8px;border:1px solid ${isToday ? "#3B82F6" : shift.color + "33"}`,
-            },
-            [
-              e(
-                "div",
-                {
-                  style: `width:46px;height:54px;border-radius:12px;background:${shift.color}18;border:1px solid ${shift.color}33;display:flex;flex-direction:column;align-items:center;justify-content:center;flex-shrink:0`,
-                },
-                [
-                  e(
-                    "div",
-                    { style: "font-size:9px;color:" + shift.color + "99;font-weight:600" },
-                    DAYS[dt.getDay()]
-                  ),
-                  e(
-                    "div",
-                    { style: "font-size:20px;font-weight:900;color:" + shift.color },
-                    String(dt.getDate())
-                  ),
-                ]
-              ),
-              e("div", { style: "flex:1" }, [
-                e("div", { style: "display:flex;align-items:center;gap:6px;margin-bottom:2px" }, [
-                  e(
-                    "span",
-                    { style: "font-weight:800;font-size:15px;color:" + shift.color },
-                    shift.label
-                  ),
-                  isToday
-                    ? e(
-                        "span",
-                        {
-                          style:
-                            "font-size:10px;background:#3B82F622;color:#60A5FA;border-radius:5px;padding:1px 6px",
-                        },
-                        "היום"
-                      )
-                    : null,
-                  getHoliday(date)
-                    ? e(
-                        "span",
-                        {
-                          style:
-                            "font-size:9px;background:#FCD34D22;color:#FCD34D;border-radius:5px;padding:1px 6px",
-                        },
-                        "✡️ " + getHoliday(date)
-                      )
-                    : null,
-                ]),
-                (() => {
-                  // Resolve the display hours using the day-specific override (Thu-night, Fri, Sat all have special hours).
-                  const overridesForDay = DAY_SHIFT_OVERRIDES[dt.getDay()];
-                  const shForHours =
-                    (overridesForDay && overridesForDay.find((s) => s.id === shift.id)) || shift;
-                  const dispStart = ch ? ch.start : shForHours.start;
-                  const dispEnd = ch ? ch.end : shForHours.end;
-                  return e(
-                    "div",
-                    {
-                      style:
-                        "font-weight:700;font-size:13px;color:#E2E8F0;direction:ltr;text-align:right",
-                    },
-                    dispStart + " – " + dispEnd
-                  );
-                })(),
-                others.length > 0
-                  ? e(
-                      "div",
-                      { style: "font-size:11px;color:#64748B;margin-top:3px" },
-                      "יחד עם: " + others.join(", ")
-                    )
-                  : null,
-                overlapEmps.length > 0
-                  ? e(
-                      "div",
-                      { style: "font-size:11px;color:#94A3B8;margin-top:2px" },
-                      "👥 ב" + overlapLabel + ": " + overlapEmps.join(", ")
-                    )
-                  : null,
-                S.assignmentNotes[date + "|" + shift.id + "|" + emp.id]
-                  ? e(
-                      "div",
-                      {
-                        style:
-                          "font-size:11px;color:#F59E0B;margin-top:3px;background:#F59E0B11;border-radius:6px;padding:2px 8px",
-                      },
-                      "📝 " + S.assignmentNotes[date + "|" + shift.id + "|" + emp.id]
-                    )
-                  : null,
-              ]),
-              e("div", { style: "display:flex;flex-direction:column;align-items:center;gap:6px" }, [
-                e(
-                  "span",
-                  { style: "font-size:20px" },
-                  isToday ? "🔔" : date < today() ? "✅" : "📌"
-                ),
-              ]),
-            ]
-          )
-        );
-      });
-    }
-    wrap.appendChild(card);
+    // Employee home — see js/emp-home.js
+    renderEmpHome(wrap, emp);
   } else if (S.empViewTab === "schedule") {
     // Read-only week grid
     // Check if schedule is published for this week
