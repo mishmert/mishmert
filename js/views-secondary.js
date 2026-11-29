@@ -386,7 +386,7 @@ export function viewSettings() {
             sh.label
           ),
           // Explicit visual layout: START field on the right (with "מ-" label), END on the left (with "עד" label)
-          e("div", { style: "flex:1;display:flex;flex-direction:column;gap:2px" }, [
+          e("div", { style: "flex:1;min-width:0;display:flex;flex-direction:column;gap:2px" }, [
             e("div", { style: "font-size:10px;color:var(--c-muted);text-align:center" }, "מ־"),
             e("input", {
               type: "time",
@@ -398,7 +398,7 @@ export function viewSettings() {
               },
             }),
           ]),
-          e("div", { style: "flex:1;display:flex;flex-direction:column;gap:2px" }, [
+          e("div", { style: "flex:1;min-width:0;display:flex;flex-direction:column;gap:2px" }, [
             e("div", { style: "font-size:10px;color:var(--c-muted);text-align:center" }, "עד"),
             e("input", {
               type: "time",
@@ -518,7 +518,7 @@ export function viewSettings() {
           { style: "font-weight:700;font-size:12px;color:" + color + ";min-width:85px" },
           label
         ),
-        e("div", { style: "flex:1;display:flex;flex-direction:column;gap:2px" }, [
+        e("div", { style: "flex:1;min-width:0;display:flex;flex-direction:column;gap:2px" }, [
           e("div", { style: "font-size:10px;color:var(--c-muted);text-align:center" }, "מ־"),
           e("input", {
             type: "time",
@@ -530,7 +530,7 @@ export function viewSettings() {
             },
           }),
         ]),
-        e("div", { style: "flex:1;display:flex;flex-direction:column;gap:2px" }, [
+        e("div", { style: "flex:1;min-width:0;display:flex;flex-direction:column;gap:2px" }, [
           e("div", { style: "font-size:10px;color:var(--c-muted);text-align:center" }, "עד"),
           e("input", {
             type: "time",
@@ -1725,14 +1725,161 @@ export function viewSettings() {
       style: "margin-bottom:8px;width:100%",
     })
   );
+  dangerCard.dataset.settingsCat = "account";
   wrap.appendChild(dangerCard);
 
+  applySettingsTabs(wrap);
   return wrap;
+}
+
+// Settings used to be one long column of ~17 cards. Group them into tabs by
+// their title. Cards stay in the DOM (only hidden) because some save buttons
+// read inputs from sibling cards via querySelector.
+const SETTINGS_TABS = [
+  { id: "shifts", label: "🕐 משמרות", match: /שעות|משמרות רלוונטיות|כמות עובדים/ },
+  { id: "subs", label: "⏰ הגשות והתראות", match: /דדליין|תזכורת|התראות|מי מקבל/ },
+  { id: "quals", label: "🎯 כשירות ותגיות", match: /כשירות|מערכות|תגיות/ },
+  { id: "account", label: "🔐 חשבון ואבטחה", match: /אבטחה|2FA|סיסמה|בעלות|מסוכן/ },
+  { id: "general", label: "📦 כללי", match: /./ },
+];
+function applySettingsTabs(wrap) {
+  const cards = [...wrap.children].filter((c) => c.classList?.contains("card"));
+  const counts = {};
+  cards.forEach((c) => {
+    let cat = c.dataset.settingsCat;
+    if (!cat) {
+      const title = (c.querySelector(".card-title")?.textContent || "").trim();
+      cat = SETTINGS_TABS.find((t) => t.match.test(title)).id;
+      c.dataset.settingsCat = cat;
+    }
+    counts[cat] = (counts[cat] || 0) + 1;
+  });
+  const tabs = SETTINGS_TABS.filter((t) => counts[t.id]);
+  if (!tabs.find((t) => t.id === S.settingsTab)) S.settingsTab = tabs[0]?.id;
+  cards.forEach((c) => c.classList.toggle("st-hidden", c.dataset.settingsCat !== S.settingsTab));
+  const bar = e(
+    "div",
+    { class: "st-tabs", role: "tablist" },
+    tabs.map((t) =>
+      e(
+        "button",
+        {
+          class: "st-tab" + (t.id === S.settingsTab ? " active" : ""),
+          role: "tab",
+          "aria-selected": String(t.id === S.settingsTab),
+          onclick: () => {
+            S.settingsTab = t.id;
+            render();
+          },
+        },
+        [t.label, e("span", { class: "st-count" }, String(counts[t.id]))]
+      )
+    )
+  );
+  const hero = wrap.querySelector(".eh-phero");
+  if (hero && hero.nextSibling) wrap.insertBefore(bar, hero.nextSibling);
+  else wrap.insertBefore(bar, wrap.firstChild);
 }
 
 // ══════════════════════════════════════════════════════
 // EMPLOYEE VACATION VIEW (self-service)
 // ══════════════════════════════════════════════════════
+// Absence cards for the employee's own requests: upcoming / pending first,
+// history (already ended) collapsed under it. Each card shows a status color
+// rail, a big day count, the date range with weekdays and a "starts in" hint.
+function absenceList(list) {
+  const typeIcons = { vacation: "🌴", reserve: "🎖️", exam: "📝" };
+  const typeNames = { vacation: "חופשה", reserve: "מילואים", exam: "מבחן" };
+  const typeColors = { vacation: "#10B981", reserve: "#6366F1", exam: "#F59E0B" };
+  const stInfo = {
+    approved: { c: "#10B981", label: "אושרה", icon: "✓" },
+    pending: { c: "#F59E0B", label: "ממתינה לאישור", icon: "⏳" },
+    rejected: { c: "#EF4444", label: "נדחתה", icon: "✕" },
+  };
+  const todayStr = today();
+  const dayMs = 86400000;
+  const toD = (d) => new Date(d + "T00:00:00");
+  const dayName = (d) => DAYS[toD(d).getDay()];
+  const yr = String(new Date().getFullYear());
+  // "2.12" this year, "2.12.25" otherwise — keeps the range on one line on phones.
+  const shortD = (d) => {
+    const [y, m, dd] = d.split("-");
+    return +dd + "." + +m + (y === yr ? "" : "." + y.slice(2));
+  };
+
+  const card = (v) => {
+    const st = v.status === "approved" || v.status === "rejected" ? v.status : "pending";
+    const si = stInfo[st];
+    const end = v.end_date || v.start_date;
+    const days = Math.round((toD(end) - toD(v.start_date)) / dayMs) + 1;
+    const tc = typeColors[v.type] || "#10B981";
+    let when = "";
+    if (st !== "rejected") {
+      if (v.start_date > todayStr) {
+        const n = Math.round((toD(v.start_date) - toD(todayStr)) / dayMs);
+        when = n === 1 ? "מחר" : "בעוד " + n + " ימים";
+      } else if (end >= todayStr) when = "עכשיו";
+      else when = "הסתיימה";
+    }
+    const partial = describePartialVac(v);
+    return e(
+      "div",
+      {
+        class: "vc-card vc-" + st + (end < todayStr ? " is-past" : ""),
+        style: `--vc-c:${si.c};--vc-t:${tc}`,
+      },
+      [
+        e("div", { class: "vc-days" }, [
+          e("div", { class: "vc-days-n" }, String(days)),
+          e("div", { class: "vc-days-l" }, days === 1 ? "יום" : "ימים"),
+        ]),
+        e("div", { class: "vc-body" }, [
+          e("div", { class: "vc-top" }, [
+            e("span", { class: "vc-type" }, [
+              (typeIcons[v.type] || "🌴") + " ",
+              typeNames[v.type] || "חופשה",
+            ]),
+            e("span", { class: "vc-status" }, si.icon + " " + si.label),
+            when
+              ? e("span", { class: "vc-when" + (when === "עכשיו" ? " is-now" : "") }, when)
+              : null,
+          ]),
+          e(
+            "div",
+            { class: "vc-range" },
+            v.start_date === end
+              ? `יום ${dayName(v.start_date)} · ${shortD(v.start_date)}`
+              : `${dayName(v.start_date)} ${shortD(v.start_date)} ← ${dayName(end)} ${shortD(end)}`
+          ),
+          partial ? e("div", { class: "vc-partial" }, "🕐 " + partial) : null,
+          v.reason ? e("div", { class: "vc-reason" }, "💬 " + v.reason) : null,
+          st === "rejected" && v.reject_reason
+            ? e("div", { class: "vc-reject" }, [e("b", {}, "סיבת הדחייה: "), v.reject_reason])
+            : null,
+        ]),
+        btn("vc-del", "🗑️", () => deleteVacRequest(v.id), { title: "מחק בקשה" }),
+      ]
+    );
+  };
+
+  const sorted = [...list].sort((a, b) => String(a.start_date).localeCompare(String(b.start_date)));
+  const active = sorted.filter((v) => (v.end_date || v.start_date) >= todayStr);
+  const past = sorted.filter((v) => (v.end_date || v.start_date) < todayStr).reverse();
+  const out = e("div", { class: "vc-list" });
+  const section = (title, sub, items) =>
+    div("card eh-card", [
+      e("div", { class: "eh-card-head" }, [
+        e("div", { class: "eh-card-title" }, title),
+        e("div", { class: "eh-card-sub" }, sub),
+      ]),
+      ...items.map(card),
+    ]);
+  if (active.length)
+    out.appendChild(section("📌 קרובות וממתינות", active.length + " בקשות", active));
+  if (past.length) out.appendChild(section("🕘 היסטוריה", past.length + " בקשות", past));
+  return out;
+}
+
 export function viewEmpVacations(hideTitle) {
   // When manager is viewing as employee, use that employee's ID
   const viewingEmpId = S.testAsEmployee && S.empViewId ? S.empViewId : S.user.id;
@@ -2008,81 +2155,16 @@ export function viewEmpVacations(hideTitle) {
   // List of requests
   if (my.length === 0) {
     wrap.appendChild(
-      div("card", [
-        e(
-          "div",
-          { style: "text-align:center;padding:24px;color:var(--c-muted)" },
-          "אין בקשות קודמות"
-        ),
+      div("card eh-card", [
+        e("div", { class: "eh-empty" }, [
+          e("div", { class: "eh-empty-icon" }, "🏝️"),
+          e("div", { class: "eh-empty-text" }, "עוד לא הגשת בקשות היעדרות"),
+          e("div", { class: "eh-empty-sub" }, 'לחיצה על "הגשת בקשה חדשה" למעלה'),
+        ]),
       ])
     );
   } else {
-    const card = div("card");
-    const typeIcons2 = { vacation: "🌴", reserve: "🎖️", exam: "📝" };
-    const typeNames2 = { vacation: "חופשה", reserve: "מילואים", exam: "מבחן" };
-    const typeColors = { vacation: "#10B981", reserve: "#6366F1", exam: "#F59E0B" };
-
-    my.sort((a, b) => String(b.start_date).localeCompare(String(a.start_date))).forEach((v) => {
-      const st =
-        v.status === "approved" ? "approved" : v.status === "rejected" ? "rejected" : "pending";
-      const label =
-        v.status === "approved" ? "אושרה ✓" : v.status === "rejected" ? "נדחתה ✗" : "ממתין לאישור";
-      const col = typeColors[v.type] || "#10B981";
-
-      card.appendChild(
-        e(
-          "div",
-          {
-            style:
-              "display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid var(--c-bg)",
-          },
-          [
-            e("div", {}, [
-              e("div", { style: `font-weight:800;font-size:14px;color:var(--c-strong)` }, [
-                e("span", { style: `color:${col};margin-left:6px` }, typeIcons2[v.type] || "🌴"),
-                `${typeNames2[v.type] || "חופשה"}: ${fmtDate(v.start_date)}${v.start_date !== v.end_date ? " — " + fmtDate(v.end_date) : ""}`,
-              ]),
-              v.reason
-                ? e(
-                    "div",
-                    { style: "font-size:11px;color:var(--c-muted);margin-top:3px" },
-                    v.reason
-                  )
-                : null,
-              describePartialVac(v)
-                ? e(
-                    "div",
-                    { style: "font-size:10px;color:var(--t-purple);margin-top:2px" },
-                    "🕐 " + describePartialVac(v)
-                  )
-                : null,
-              e("div", { style: "margin-top:5px" }, [
-                e("span", { class: "status-badge status-" + st }, label),
-              ]),
-              v.status === "rejected" && v.reject_reason
-                ? e(
-                    "div",
-                    {
-                      style:
-                        "margin-top:6px;background:#EF444415;border-right:3px solid #EF4444;border-radius:6px;padding:6px 10px",
-                    },
-                    [
-                      e(
-                        "span",
-                        { style: "font-size:10px;color:var(--t-red);font-weight:700" },
-                        "סיבת הדחייה: "
-                      ),
-                      e("span", { style: "font-size:12px;color:var(--c-text)" }, v.reject_reason),
-                    ]
-                  )
-                : null,
-            ]),
-            btn("btn-sm btn-sm-red", "🗑️", () => deleteVacRequest(v.id)),
-          ]
-        )
-      );
-    });
-    wrap.appendChild(card);
+    wrap.appendChild(absenceList(my));
   }
   return wrap;
 }
