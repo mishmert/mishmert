@@ -267,23 +267,47 @@ CI (`.github/workflows/deploy.yml`) רץ בכל push ל-`main`:
 
 ---
 
-## ממצאי PT פתוחים (נכון ל-2026-11-25)
+## ממצאי PT פתוחים (נכון ל-2026-11-29)
 
-קונטקסט מלא ב-`security/pt-reports/2026-11-25/mishmert-pt-report-2026-11-25.pdf`.
+קונטקסט מלא ב-`security/pt-reports/2026-11-29/`.
 
-- **MSH-202646-001 (HIGH, נסגר ע"י טריגר 2026-11-25)** — admin self-extend של
-  grace. טריגר נוסף; 4 האדמינים החיים עדיין צריכים להירשם ל-MFA כדי לאפס להם
-  את `mfa_grace_until`.
-- **MSH-202646-002 (MED)** — meta CSP נוסף כהגנה בעומק; CF עדיין שולח את ה-CSP
-  הראשי בheader.
-- **MSH-202646-004 (MED)** — ביטול legacy Supabase JWT anon key (בדשבורד).
-- **MSH-202646-005 (MED)** — הפעלת HIBP leaked-password protection (בדשבורד).
-- **MSH-202646-003 (MED)** — שדרוג `admin---reset---mfa` ל-v5 (CORS allowlist).
-- **MSH-202646-011 (LOW, נסגר 2026-11-25)** — anon EXECUTE הוסר על
-  `is_admin_aal2()` + `check_rate_limit()`.
-- **MSH-202646-007 (LOW)** — 20 אינדקסים לא בשימוש; מחיקה ממתינה לאישור
-  destructive-op של Supabase MCP.
-- **MSH-202646-006 / 008 / 009 / 010 / 012 / 013** — Backlog.
+**נסגרו ב-2026-11-29 (עיבוד הדוח השבועי)**:
+
+- **MSH-202648-003 (MED)** — `admin---reset---mfa` v5 פרוס עם הקוד המוקשח של
+  single-hyphen v3 (CORS allowlist, SDK AAL accessor).
+- **MSH-202648-006 (LOW)** — policies של swap_requests עטופות ב-`(SELECT …)`
+  כך שה-SD helpers רצים פעם אחת לכל statement, לא לכל שורה.
+- **MSH-202648-007 (LOW)** — 14 אינדקסים לא בשימוש הוסרו; 6 FK-backing נשארו
+  מכוונת.
+- **MSH-202648-NEW-01 (MED)** — REVOKE TRUNCATE/REFERENCES/TRIGGER מ-anon +
+  authenticated על כל `public.*` + `ALTER DEFAULT PRIVILEGES` לטבלאות עתידיות.
+- **MSH-202648-NEW-02 (LOW)** — REVOKE EXECUTE על
+  `prevent_self_mfa_grace_extension()` מ-anon/authenticated/PUBLIC.
+- **MSH-202648-NEW-08 (LOW)** — `rapid-action` v48: rate-limit key הפך
+  קומפוזיטי — `edge_user_<id>` / `edge_cron_<type>` / `edge_ip_<ip>` fallback.
+- **MSH-202648-008 (LOW)** — `rapid-action` v48: `logDebug` מוסיף category
+  prefix (`[vapid_init_error]`, `[unauth_internal]`, …) ל-push_debug_log.
+
+**פתוחים שדורשים אותך בדשבורד**:
+
+- **MSH-202648-005 (MED)** — הפעלת HIBP leaked-password protection.
+- **MSH-202648-010 (INFO)** — אימות אורך סיסמה שרת-side (לא ניתן לאמת דרך MCP).
+
+**פתוחים backlog**:
+
+- **MSH-202648-002 (MED)** — CSP header verification חסום לסורק; meta CSP
+  מותקן, CF עדיין שולח את ה-primary.
+- **MSH-202648-009 (INFO)** — SW cache ללא SRI; המקטעי Vite hashed ונחשבים
+  same-origin trusted.
+- **MSH-202648-013 (INFO)** — egress policy חוסם live DAST (environmental).
+
+**נסגרו היסטורית**:
+
+- MSH-202646-001 (HIGH) — trigger blocks self-extend (2026-11-25).
+- MSH-202646-004 (MED) — legacy anon JWT disabled (2026-11-25).
+- MSH-202646-011 (LOW) — anon EXECUTE revoked on is_admin_aal2 +
+  check_rate_limit (2026-11-25).
+- MSH-202646-012 (LOW) — all 3 admins have verified MFA factors (2026-11-29).
 
 ---
 
