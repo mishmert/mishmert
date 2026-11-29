@@ -4084,3 +4084,62 @@ svg.ei.lu-trash-2 {
 svg.ei.lu-triangle-alert {
   color: #f59e0b;
 }
+
+/* ── Plain line icons everywhere (same look as the nav bar) ──
+   Overrides the tinted icon tiles on KPI cards, quick tiles, card titles and
+   page heroes: no box, no fill, just the stroke in the text color. */
+.kpi-icon:has(.lu),
+.q-icon:has(.lu) {
+  width: auto;
+  height: auto;
+  border: none;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--c-text2);
+  justify-content: flex-start;
+}
+.kpi-icon:has(.lu) .lu {
+  width: 22px;
+  height: 22px;
+  stroke-width: 1.8;
+}
+.q-icon:has(.lu) .lu {
+  width: 26px;
+  height: 26px;
+  stroke-width: 1.8;
+}
+.quick-btn:hover .q-icon:has(.lu) {
+  transform: none;
+  color: var(--c-text);
+}
+.title-lu {
+  width: auto;
+  height: auto;
+  border: none;
+  border-radius: 0;
+  background: none;
+  color: var(--c-text2);
+}
+:root[data-theme="light"] .title-lu {
+  color: var(--c-text2);
+}
+.title-lu .lu {
+  width: 18px;
+  height: 18px;
+  stroke-width: 1.9;
+}
+.eh-phero-icon {
+  width: auto;
+  height: auto;
+  border: none;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--c-text2);
+}
+.eh-phero-icon .lu {
+  width: 30px;
+  height: 30px;
+  stroke-width: 1.7;
+}
