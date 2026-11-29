@@ -1713,13 +1713,13 @@ export function viewSettings() {
 // ══════════════════════════════════════════════════════
 // EMPLOYEE VACATION VIEW (self-service)
 // ══════════════════════════════════════════════════════
-export function viewEmpVacations() {
+export function viewEmpVacations(hideTitle) {
   // When manager is viewing as employee, use that employee's ID
   const viewingEmpId = S.testAsEmployee && S.empViewId ? S.empViewId : S.user.id;
   const my = S.vacations.filter((x) => x.employee_id === viewingEmpId);
   const wrap = div("");
 
-  wrap.appendChild(div("page-title", ["🌴 היעדרויות"]));
+  if (!hideTitle) wrap.appendChild(div("page-title", ["🌴 היעדרויות"]));
 
   wrap.appendChild(
     btn(

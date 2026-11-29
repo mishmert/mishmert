@@ -547,3 +547,244 @@ export function renderEmpHome(wrap, emp) {
 
   if (published) wrap.appendChild(upcomingList(emp, myShifts, wd));
 }
+
+// ═══════════════════════════════════════════════════════════════════════
+// Shared pieces for the other employee tabs (schedule / my month / blocks /
+// absences / swaps), so every tab opens with the same gradient page hero
+// instead of a bare title.
+// ═══════════════════════════════════════════════════════════════════════
+
+/**
+ * Page hero for an employee tab.
+ * @param {{icon:string,title:string,sub?:any,accent?:string,side?:any}} o
+ */
+export function empPageHero(o) {
+  const c = o.accent || "#6366F1";
+  return e("div", { class: "eh-phero", style: `--ph-c:${c};--ph-glow:${rgba(c, 0.35)}` }, [
+    e("div", { class: "eh-phero-icon" }, o.icon),
+    e("div", { class: "eh-phero-text" }, [
+      e("div", { class: "eh-phero-title" }, o.title),
+      o.sub ? e("div", { class: "eh-phero-sub" }, o.sub) : null,
+    ]),
+    o.side ? e("div", { class: "eh-phero-side" }, o.side) : null,
+  ]);
+}
+
+/** Deadline countdown text for the blocks tab. */
+export function deadlineText(deadlineDate) {
+  const ms = deadlineDate.getTime() - israelNow().getTime();
+  if (ms <= 0) return "⛔ הדדליין עבר";
+  const d = Math.floor(ms / 86400000);
+  const h = Math.floor((ms % 86400000) / 3600000);
+  const m = Math.floor((ms % 3600000) / 60000);
+  const left = d > 0 ? `${d} ימים ו-${h} שעות` : h > 0 ? `${h} שעות ו-${m} דק׳` : `${m} דקות`;
+  return `⏳ נותרו ${left} להגשה`;
+}
+
+/** Absence summary KPIs (this year) for the employee's absences tab. */
+export function vacationKpis(empId) {
+  const year = String(israelNow().getFullYear());
+  const todayStr = today();
+  const mine = (S.vacations || []).filter((v) => v.employee_id === empId);
+  const days = (v) => {
+    const s = v.start_date;
+    const en = v.end_date || v.start_date;
+    return Math.round((new Date(en + "T00:00:00") - new Date(s + "T00:00:00")) / 86400000) + 1;
+  };
+  const approvedYear = mine
+    .filter((v) => v.status === "approved" && (v.start_date || "").startsWith(year))
+    .reduce((a, v) => a + days(v), 0);
+  const pending = mine.filter((v) => v.status === "pending").length;
+  const upcoming = mine.filter(
+    (v) => v.status === "approved" && (v.end_date || v.start_date) >= todayStr
+  ).length;
+  const rejected = mine.filter((v) => v.status === "rejected").length;
+  return kpiGrid([
+    { icon: "🌴", val: approvedYear, lbl: "ימים שאושרו השנה", color: "#10B981" },
+    { icon: "⏳", val: pending, lbl: "ממתינות לאישור", color: "#F59E0B" },
+    { icon: "📅", val: upcoming, lbl: "היעדרויות קרובות", color: "#3B82F6" },
+    { icon: "✖️", val: rejected, lbl: "נדחו", color: "#EF4444" },
+  ]);
+}
+
+/**
+ * "My month" tab body: KPIs, shift-mix bar, month heat-calendar, full list.
+ * @param {HTMLElement} wrap
+ * @param {{shifts:any[],totalHours:number,byShift:Object,vacationDays:number}} md
+ * @param {{year:number,month:number,first:Date,last:Date,firstStr:string,lastStr:string}} mi
+ * @param {string} empId
+ */
+export function renderEmpMonth(wrap, md, mi, empId) {
+  const todayStr = today();
+  const order = (id) => {
+    const i = ["morning", "morning2", "afternoon", "night"].indexOf(id);
+    return i < 0 ? 9 : i;
+  };
+  const shifts = [...md.shifts].sort((a, b) =>
+    a.date === b.date ? order(a.shift) - order(b.shift) : a.date < b.date ? -1 : 1
+  );
+  const nights = shifts.filter((s) => /night/i.test(s.shift)).length;
+  const done = shifts.filter((s) => s.date < todayStr).length;
+
+  wrap.appendChild(
+    kpiGrid([
+      { icon: "📅", val: shifts.length, lbl: "משמרות בחודש", color: "#3B82F6" },
+      { icon: "⏱️", val: Math.round(md.totalHours * 10) / 10, lbl: "שעות", color: "#10B981" },
+      { icon: "🌙", val: nights, lbl: "לילות", color: "#8B5CF6" },
+      { icon: "🌴", val: md.vacationDays, lbl: "ימי חופש", color: "#F59E0B" },
+    ])
+  );
+
+  // Shift mix — one stacked bar + legend
+  if (shifts.length > 0) {
+    const groups = {};
+    shifts.forEach((s) => {
+      if (!groups[s.shift]) groups[s.shift] = { label: s.label, color: s.color, n: 0, h: 0 };
+      groups[s.shift].n++;
+      groups[s.shift].h += s.hours;
+    });
+    const list = Object.entries(groups).sort((a, b) => order(a[0]) - order(b[0]));
+    const bar = e(
+      "div",
+      { class: "eh-mix-bar" },
+      list.map(([, g]) =>
+        e("div", {
+          class: "eh-mix-seg",
+          style: `flex:${g.n};background:linear-gradient(90deg,${g.color},${rgba(g.color, 0.7)})`,
+          title: g.label + " × " + g.n,
+        })
+      )
+    );
+    const legend = e(
+      "div",
+      { class: "eh-mix-legend" },
+      list.map(([, g]) =>
+        e("div", { class: "eh-mix-item" }, [
+          e("span", { class: "eh-dot", style: `background:${g.color};color:${g.color}` }),
+          e("span", { class: "eh-mix-lbl", style: `color:${g.color}` }, g.label),
+          e("span", { class: "eh-mix-n" }, `× ${g.n} · ${Math.round(g.h)} ש׳`),
+        ])
+      )
+    );
+    const pct = Math.round((done / shifts.length) * 100);
+    wrap.appendChild(
+      div("card eh-card", [
+        e("div", { class: "eh-card-head" }, [
+          e("div", { class: "eh-card-title" }, "📊 פילוח משמרות"),
+          e("div", { class: "eh-card-sub" }, `${done}/${shifts.length} הושלמו · ${pct}%`),
+        ]),
+        bar,
+        legend,
+      ])
+    );
+  }
+
+  // Month heat-calendar
+  const byDate = {};
+  shifts.forEach((s) => (byDate[s.date] = byDate[s.date] || []).push(s));
+  const vacs = myApprovedVacations(empId);
+  const cal = e("div", { class: "eh-cal" });
+  DAY_SHORT.forEach((d) => cal.appendChild(e("div", { class: "eh-cal-h" }, d)));
+  for (let i = 0; i < mi.first.getDay(); i++) cal.appendChild(e("div", { class: "eh-cal-pad" }));
+  for (let day = 1; day <= mi.last.getDate(); day++) {
+    const ds =
+      mi.year + "-" + String(mi.month + 1).padStart(2, "0") + "-" + String(day).padStart(2, "0");
+    const my = byDate[ds] || [];
+    const c = my[0]?.color;
+    const vac = !my.length && vacationOn(vacs, ds);
+    const cls =
+      "eh-cal-day" +
+      (ds === todayStr ? " is-today" : "") +
+      (ds < todayStr ? " is-past" : "") +
+      (my.length ? " has-shift" : "");
+    cal.appendChild(
+      e(
+        "div",
+        {
+          class: cls,
+          style: c ? `--d-c:${c};background:${rgba(c, 0.2)};border-color:${rgba(c, 0.5)}` : "",
+          title: my.map((s) => s.label).join(" + "),
+        },
+        [
+          e("div", { class: "eh-cal-num" }, String(day)),
+          my.length
+            ? e(
+                "div",
+                { class: "eh-cal-dots" },
+                my.map((s) => e("span", { style: `background:${s.color}` }))
+              )
+            : vac
+              ? e("div", { class: "eh-cal-ic" }, "🌴")
+              : getHoliday(ds)
+                ? e("div", { class: "eh-cal-ic" }, "✡️")
+                : null,
+        ]
+      )
+    );
+  }
+  wrap.appendChild(
+    div("card eh-card", [
+      e("div", { class: "eh-card-head" }, [
+        e("div", { class: "eh-card-title" }, "🗓️ לוח החודש"),
+        e("div", { class: "eh-card-sub" }, Object.keys(byDate).length + " ימי עבודה"),
+      ]),
+      cal,
+    ])
+  );
+
+  // Full list
+  const listCard = div("card eh-card", [
+    e("div", { class: "eh-card-head" }, [
+      e("div", { class: "eh-card-title" }, "📋 כל המשמרות בחודש"),
+      e("div", { class: "eh-card-sub" }, shifts.length + " משמרות"),
+    ]),
+  ]);
+  if (shifts.length === 0) {
+    listCard.appendChild(
+      e("div", { class: "eh-empty" }, [
+        e("div", { class: "eh-empty-icon" }, "📭"),
+        e("div", { class: "eh-empty-text" }, "אין משמרות מפורסמות בחודש זה"),
+      ])
+    );
+  } else {
+    shifts.forEach((s) => {
+      const dt = new Date(s.date + "T00:00:00");
+      const isToday = s.date === todayStr;
+      listCard.appendChild(
+        e(
+          "div",
+          {
+            class: "eh-row" + (isToday ? " is-today" : "") + (s.date < todayStr ? " is-past" : ""),
+            style: `--row-c:${s.color};background:linear-gradient(90deg,${rgba(s.color, 0.02)},${rgba(s.color, 0.1)})`,
+          },
+          [
+            e("div", { class: "eh-row-date", style: `color:${s.color}` }, [
+              e("div", { class: "eh-row-dow" }, DAYS[dt.getDay()]),
+              e("div", { class: "eh-row-num" }, String(dt.getDate())),
+            ]),
+            e("div", { class: "eh-row-body" }, [
+              e("div", { class: "eh-row-top" }, [
+                e("span", { class: "eh-row-label", style: `color:${s.color}` }, s.label),
+                isToday ? e("span", { class: "eh-badge eh-badge-today" }, "היום") : null,
+                s.date < todayStr
+                  ? e("span", { class: "eh-badge eh-badge-done" }, "✓ הושלם")
+                  : null,
+              ]),
+              e(
+                "div",
+                { class: "eh-row-hours" },
+                (s.start || "") +
+                  " – " +
+                  (s.end || "") +
+                  "  ·  " +
+                  Math.round(s.hours * 10) / 10 +
+                  " ש׳"
+              ),
+            ]),
+          ]
+        )
+      );
+    });
+  }
+  wrap.appendChild(listCard);
+}

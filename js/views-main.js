@@ -82,7 +82,13 @@ import {
   loadVacations,
 } from "./data.js";
 import { runSmartSchedule } from "./scheduler.js";
-import { renderEmpHome } from "./emp-home.js";
+import {
+  renderEmpHome,
+  empPageHero,
+  renderEmpMonth,
+  vacationKpis,
+  deadlineText,
+} from "./emp-home.js";
 import { canRedo, canUndo, pushScheduleHistory, redoSchedule, undoSchedule } from "./history.js";
 import {
   addEmployee,
@@ -3849,9 +3855,10 @@ export async function loadScheduleForSwapWeek(weekOffset) {
   }
 }
 
-export function viewSwaps(forceEmployee) {
+export function viewSwaps(forceEmployee, hideTitle) {
   const wrap = e("div");
-  wrap.appendChild(div("page-title", ["🔄 חילופים והצטרפות"], { style: "margin-bottom:16px" }));
+  if (!hideTitle)
+    wrap.appendChild(div("page-title", ["🔄 חילופים והצטרפות"], { style: "margin-bottom:16px" }));
 
   const todayStr = today();
   if (!S.swaps) S.swaps = [];
@@ -5180,6 +5187,14 @@ export function viewEmpView() {
     // Employee home — see js/emp-home.js
     renderEmpHome(wrap, emp);
   } else if (S.empViewTab === "schedule") {
+    wrap.appendChild(
+      empPageHero({
+        icon: "📅",
+        title: "סידור שבועי",
+        sub: fmtDate(wd[0]) + " — " + fmtDate(wd[6]) + " · כל הצוות",
+        accent: "#3B82F6",
+      })
+    );
     // Read-only week grid
     // Check if schedule is published for this week
     const weekStartRO = wd[0];
@@ -5230,13 +5245,7 @@ export function viewEmpView() {
         ])
       );
     } else {
-      const card = div("card", [
-        e(
-          "div",
-          { style: "font-weight:700;font-size:14px;color:#E2E8F0;margin-bottom:14px" },
-          "📅 סידור שבועי — קריאה בלבד"
-        ),
-      ]);
+      const card = div("card eh-card", []);
 
       // Export buttons at the TOP — only for a published week
       card.appendChild(
@@ -5532,47 +5541,27 @@ export function viewEmpView() {
   } else if (S.empViewTab === "mymonth") {
     const monthInfo = getMonthInfo(S.myMonthOffset);
     const cacheKey = emp.id + "|" + monthInfo.year + "-" + monthInfo.month;
-
+    const goMonth = (d) => {
+      S.myMonthOffset = d === 0 ? 0 : S.myMonthOffset + d;
+      S.myMonthData = null;
+      render();
+    };
     wrap.appendChild(
-      e(
-        "div",
-        {
-          style:
-            "display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:16px",
-        },
-        [
-          btn("btn-sm btn-sm-gray", "→", () => {
-            S.myMonthOffset--;
-            S.myMonthData = null;
-            render();
-          }),
-          e(
-            "div",
-            {
-              style:
-                "font-weight:800;font-size:16px;color:#E2E8F0;min-width:120px;text-align:center",
-            },
-            monthInfo.label
-          ),
-          btn("btn-sm btn-sm-gray", "←", () => {
-            S.myMonthOffset++;
-            S.myMonthData = null;
-            render();
-          }),
-        ]
-      )
+      empPageHero({
+        icon: "📆",
+        title: monthInfo.label,
+        sub:
+          S.myMonthOffset === 0
+            ? "החודש שלי"
+            : "החודש שלי · " + (S.myMonthOffset > 0 ? "עתידי" : "עבר"),
+        accent: "#8B5CF6",
+        side: [
+          btn("eh-nav-btn", "→", () => goMonth(-1), { title: "חודש קודם" }),
+          S.myMonthOffset !== 0 ? btn("eh-nav-btn eh-nav-now", "היום", () => goMonth(0)) : null,
+          btn("eh-nav-btn", "←", () => goMonth(1), { title: "חודש הבא" }),
+        ],
+      })
     );
-    if (S.myMonthOffset !== 0) {
-      wrap.appendChild(
-        e("div", { style: "text-align:center;margin-bottom:16px;margin-top:-8px" }, [
-          btn("btn-sm btn-sm-blue", "החודש הנוכחי", () => {
-            S.myMonthOffset = 0;
-            S.myMonthData = null;
-            render();
-          }),
-        ])
-      );
-    }
 
     if (S.myMonthKey !== cacheKey) {
       loadMyMonthData(emp.id, monthInfo).then((data) => {
@@ -5584,156 +5573,7 @@ export function viewEmpView() {
       return wrap;
     }
 
-    const md = S.myMonthData;
-
-    // Summary card
-    wrap.appendChild(
-      e(
-        "div",
-        { style: "display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:16px" },
-        [
-          e(
-            "div",
-            {
-              style:
-                "background:#1E293B;border:1px solid #33415566;border-radius:14px;padding:14px 8px;text-align:center",
-            },
-            [
-              e(
-                "div",
-                { style: "font-size:22px;font-weight:900;color:#60A5FA" },
-                String(md.shifts.length)
-              ),
-              e("div", { style: "font-size:11px;color:#64748B;margin-top:2px" }, "משמרות"),
-            ]
-          ),
-          e(
-            "div",
-            {
-              style:
-                "background:#1E293B;border:1px solid #33415566;border-radius:14px;padding:14px 8px;text-align:center",
-            },
-            [
-              e(
-                "div",
-                { style: "font-size:22px;font-weight:900;color:#34D399" },
-                Math.round(md.totalHours * 10) / 10 + ""
-              ),
-              e("div", { style: "font-size:11px;color:#64748B;margin-top:2px" }, "שעות"),
-            ]
-          ),
-          e(
-            "div",
-            {
-              style:
-                "background:#1E293B;border:1px solid #33415566;border-radius:14px;padding:14px 8px;text-align:center",
-            },
-            [
-              e(
-                "div",
-                { style: "font-size:22px;font-weight:900;color:#FCD34D" },
-                String(md.vacationDays)
-              ),
-              e("div", { style: "font-size:11px;color:#64748B;margin-top:2px" }, "ימי חופש"),
-            ]
-          ),
-        ]
-      )
-    );
-
-    // Breakdown by shift type
-    if (md.shifts.length > 0) {
-      const breakdown = div("card", [
-        e(
-          "div",
-          { style: "font-weight:700;font-size:13px;color:#E2E8F0;margin-bottom:10px" },
-          "פילוח לפי סוג משמרת"
-        ),
-      ]);
-      const row = e("div", { style: "display:flex;flex-wrap:wrap;gap:8px" });
-      SHIFTS.forEach((sh) => {
-        const cnt = md.byShift[sh.id] || 0;
-        if (cnt === 0) return;
-        row.appendChild(
-          e(
-            "div",
-            {
-              style: `background:${sh.color}18;border:1px solid ${sh.color}44;border-radius:10px;padding:6px 12px;display:flex;align-items:center;gap:6px`,
-            },
-            [
-              e("span", { style: "font-weight:700;font-size:12px;color:" + sh.color }, sh.label),
-              e("span", { style: "font-size:12px;color:#94A3B8" }, "× " + cnt),
-            ]
-          )
-        );
-      });
-      breakdown.appendChild(row);
-      wrap.appendChild(breakdown);
-    }
-
-    // Full shift list for the month
-    const listCard = div("card", [
-      e(
-        "div",
-        { style: "font-weight:700;font-size:13px;color:#E2E8F0;margin-bottom:10px" },
-        "כל המשמרות בחודש"
-      ),
-    ]);
-    if (md.shifts.length === 0) {
-      listCard.appendChild(
-        e(
-          "div",
-          { style: "text-align:center;padding:24px;color:#64748B" },
-          "אין משמרות מפורסמות בחודש זה"
-        )
-      );
-    } else {
-      md.shifts.forEach((s) => {
-        const dt = new Date(s.date + "T00:00:00");
-        listCard.appendChild(
-          e(
-            "div",
-            {
-              style: `display:flex;align-items:center;gap:12px;background:#0F172A;border-radius:10px;padding:10px 12px;margin-bottom:6px;border:1px solid ${s.color}33`,
-            },
-            [
-              e(
-                "div",
-                {
-                  style: `width:40px;height:44px;border-radius:10px;background:${s.color}18;border:1px solid ${s.color}33;display:flex;flex-direction:column;align-items:center;justify-content:center;flex-shrink:0`,
-                },
-                [
-                  e(
-                    "div",
-                    { style: "font-size:8px;color:" + s.color + "99;font-weight:600" },
-                    DAYS[dt.getDay()]
-                  ),
-                  e(
-                    "div",
-                    { style: "font-size:16px;font-weight:900;color:" + s.color },
-                    String(dt.getDate())
-                  ),
-                ]
-              ),
-              e("div", { style: "flex:1" }, [
-                e("div", { style: "font-weight:700;font-size:13px;color:" + s.color }, s.label),
-                e(
-                  "div",
-                  { style: "font-size:11px;color:#94A3B8" },
-                  (s.start || "") +
-                    " – " +
-                    (s.end || "") +
-                    "  ·  " +
-                    Math.round(s.hours * 10) / 10 +
-                    " שעות"
-                ),
-              ]),
-            ]
-          )
-        );
-      });
-    }
-    wrap.appendChild(listCard);
+    renderEmpMonth(wrap, S.myMonthData, monthInfo, emp.id);
   } else if (S.empViewTab === "avail") {
     const presetBase = _blockPresetBase(); // 1 normally, 2 from Saturday onward
     // Check deadline — relative to the TARGET week being submitted for.
@@ -5750,6 +5590,7 @@ export function viewEmpView() {
     const _targetWeekDates = getWeekDates(_targetOffsetForDeadline);
     const _targetSunday = new Date(_targetWeekDates[0] + "T00:00:00"); // Sunday of target week
     let isPastDeadline = false;
+    let _deadlineDate = null;
     if (dlDay !== null && dlDay !== undefined) {
       // Deadline is dlDay of the week BEFORE the target week, at dlTime.
       // dlDay: 0=Sunday..6=Saturday. The target week starts on Sunday (_targetSunday).
@@ -5760,7 +5601,27 @@ export function viewEmpView() {
       const [dlH, dlM] = dlTime.split(":").map(Number);
       deadlineDate.setHours(dlH || 0, dlM || 0, 0, 0);
       isPastDeadline = now > deadlineDate;
+      _deadlineDate = deadlineDate;
     }
+    wrap.appendChild(
+      empPageHero({
+        icon: "🚫",
+        title: "הגשת חסימות",
+        sub:
+          fmtDate(_targetWeekDates[0]) +
+          " — " +
+          fmtDate(_targetWeekDates[6]) +
+          (dlDay !== null && dlDay !== undefined ? " · עד יום " + DAYS[dlDay] + " " + dlTime : ""),
+        accent: isPastDeadline ? "#EF4444" : "#F59E0B",
+        side: _deadlineDate
+          ? e(
+              "div",
+              { class: "eh-pill eh-deadline" + (isPastDeadline ? " is-late" : "") },
+              deadlineText(_deadlineDate)
+            )
+          : null,
+      })
+    );
 
     if (isPastDeadline) {
       const card = div("card", [
@@ -6307,9 +6168,26 @@ export function viewEmpView() {
       wrap.appendChild(histCard);
     }
   } else if (S.empViewTab === "vacation") {
-    wrap.appendChild(viewEmpVacations());
+    wrap.appendChild(
+      empPageHero({
+        icon: "🌴",
+        title: "היעדרויות",
+        sub: "חופשות, מילואים ומבחנים",
+        accent: "#10B981",
+      })
+    );
+    wrap.appendChild(vacationKpis(emp.id));
+    wrap.appendChild(viewEmpVacations(true));
   } else if (S.empViewTab === "swaps_emp") {
-    wrap.appendChild(viewSwaps(true));
+    wrap.appendChild(
+      empPageHero({
+        icon: "🔄",
+        title: "חילופים והצטרפות",
+        sub: "החלפה הדדית, מסירת משמרת או הצטרפות",
+        accent: "#06B6D4",
+      })
+    );
+    wrap.appendChild(viewSwaps(true, true));
   }
 
   return wrap;

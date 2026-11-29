@@ -282,7 +282,22 @@ export function render() {
         ];
     const filteredBottomTabs = filterNavByFeatures(bottomTabs);
     filteredBottomTabs.forEach((t) => {
-      const isActive = S.view === t.id;
+      // Employee tabs all render inside S.view === "empview", so map the
+      // inner tab back to the bottom-nav item that opened it.
+      const empTabToNav = {
+        shifts: "empview",
+        schedule: "schedule",
+        mymonth: "mymonth_nav",
+        avail: "blocks",
+        vacation: "vacations",
+        swaps_emp: "swaps_nav",
+      };
+      const navKey =
+        isEmpOnly && S.view === "empview" ? empTabToNav[S.empViewTab] || "empview" : S.view;
+      const isActive =
+        navKey === t.id ||
+        (isEmpOnly && t.id === "blocks" && S.view === "blocks") ||
+        (isEmpOnly && t.id === "mymonth_nav" && S.view === "mymonth");
       const btn2 = e(
         "button",
         {
