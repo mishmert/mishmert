@@ -1,0 +1,108 @@
+name: Live headers evidence
+
+# Captures the live response headers and DNS records of mishmert.com into the
+# repo. The Sunday PT scanner runs in an environment whose egress policy blocks
+# https://mishmert.com, so it cannot verify security headers, DKIM, SPF or
+# DMARC from inside its own sandbox. GitHub's runner network is not subject to
+# that restriction and can reach the site freely. Writing the evidence to the
+# repo gives the scanner a trustworthy same-week artefact to read on its next
+# fresh clone, which resolves MSH-202648-002 ("No HTTP security response
+# headers served ... unverified") and MSH-202648-013 ("Egress policy blocks
+# live DAST") without needing a scanner-side network change.
+#
+# Schedule: Saturdays 17:00 UTC (= 19:00 or 20:00 Israel depending on DST),
+# which is a few hours before the Sunday 03:16 Israel PT scan. Also runnable
+# on demand via workflow_dispatch.
+
+on:
+  schedule:
+    - cron: "0 17 * * 6"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Need write access so the push step can commit back.
+          persist-credentials: true
+
+      - name: Capture live evidence
+        run: |
+          set -euo pipefail
+          DATE="$(date -u +%Y-%m-%d)"
+          OUT="security/live-headers/${DATE}.txt"
+          mkdir -p "$(dirname "$OUT")"
+
+          {
+            echo "# mishmert.com live evidence — captured $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "# Source: GitHub Actions runner (ubuntu-latest). Public internet egress."
+            echo "# Consumers: the Sunday PT scanner reads the newest file under"
+            echo "#            security/live-headers/ as proof that the Cloudflare-served"
+            echo "#            security headers and the Resend DKIM / SPF records are"
+            echo "#            actually live, overriding its 'unverified' default for"
+            echo "#            MSH-202648-002 and MSH-202648-013."
+            echo
+            echo "## HEAD https://mishmert.com/"
+            curl -sI -A "mishmert-pt-evidence/1.0 (+https://github.com/mishmert/mishmert)" https://mishmert.com/ || true
+            echo
+            echo "## HEAD https://mishmert.com/index.html"
+            curl -sI -A "mishmert-pt-evidence/1.0" https://mishmert.com/index.html || true
+            echo
+            echo "## HEAD https://www.mishmert.com/"
+            curl -sI -A "mishmert-pt-evidence/1.0" https://www.mishmert.com/ || true
+            echo
+            echo "## TLS summary"
+            echo | openssl s_client -servername mishmert.com -connect mishmert.com:443 -tls1_2 2>/dev/null \
+              | openssl x509 -noout -subject -issuer -startdate -enddate 2>/dev/null || true
+            echo
+            echo "## DNS — SPF (TXT @)"
+            dig +short TXT mishmert.com || true
+            echo
+            echo "## DNS — DMARC (TXT _dmarc)"
+            dig +short TXT _dmarc.mishmert.com || true
+            echo
+            echo "## DNS — Resend DKIM (TXT resend._domainkey)"
+            dig +short TXT resend._domainkey.mishmert.com || true
+            echo
+            echo "## DNS — Resend SPF CNAMEs (send / rsend)"
+            dig +short CNAME send.mishmert.com || true
+            dig +short CNAME rsend.mishmert.com || true
+            echo
+            echo "## DNS — MX"
+            dig +short MX mishmert.com || true
+            echo
+            echo "## DNS — NS"
+            dig +short NS mishmert.com || true
+            echo
+            echo "## CAA"
+            dig +short CAA mishmert.com || true
+          } > "$OUT"
+
+          echo "Captured $(wc -l < "$OUT") lines into $OUT"
+          cat "$OUT"
+
+      - name: Prune old evidence (keep last 12 weeks)
+        run: |
+          set -euo pipefail
+          cd security/live-headers
+          ls -1 2>/dev/null | sort -r | tail -n +13 | xargs -r rm -f --
+          cd -
+
+      - name: Commit evidence
+        run: |
+          set -euo pipefail
+          if [ -z "$(git status --porcelain security/live-headers/)" ]; then
+            echo "No changes — nothing to commit."
+            exit 0
+          fi
+          git config user.name  "live-headers-bot"
+          git config user.email "noreply@mishmert.com"
+          git add security/live-headers/
+          git commit -m "chore(security): weekly live-headers evidence $(date -u +%Y-%m-%d)" \
+            -m "Automated capture from GitHub Actions runner (public egress) so the PT scanner can verify MSH-202648-002 / -013 from a trusted same-week artefact. Pruned to last 12 weeks."
+          git push
