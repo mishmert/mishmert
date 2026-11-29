@@ -20,7 +20,7 @@ import { ic } from "./icons.js";
 import { S } from "./state.js";
 import { sb } from "./sb.js";
 import { render } from "./main.js";
-import { e, div, getWeekDates, today, israelNow, pageHero } from "./utils.js";
+import { e, div, getWeekDates, today, israelNow, pageHero, greetIcon } from "./utils.js";
 import { DAYS, ec, getHoliday, getShiftsForDate } from "./constants.js";
 import { empIdx, fmtDate, getTimeBasedGreeting, isFeatureEnabled } from "./helpers.js";
 import { getActiveProfile } from "./roles.js";
@@ -136,7 +136,10 @@ function hero(emp, myShifts, totalHours) {
     e("div", { class: "eh-hero-bar" }),
     e("div", { class: "eh-hero-text" }, [
       e("div", { class: "eh-hero-date" }, dayLabel),
-      e("div", { class: "eh-hero-title" }, g.text + ", " + firstName + " " + g.emoji),
+      e("div", { class: "greet-row" }, [
+        e("div", { class: "eh-hero-title" }, g.text + ", " + firstName),
+        greetIcon(g),
+      ]),
       e("div", { class: "eh-hero-status" }, status),
     ]),
     e(

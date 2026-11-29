@@ -371,6 +371,16 @@ export function pageHero(o) {
 }
 
 /**
+ * Time-of-day icon tile shown next to the "בוקר טוב / לילה טוב" greeting.
+ * @param {{icon:string,tone:string}} g  result of getTimeBasedGreeting()
+ */
+export function greetIcon(g) {
+  return e("span", { class: "greet-ic greet-ic--" + g.tone, "aria-hidden": "true" }, [
+    ic(g.icon, 26),
+  ]);
+}
+
+/**
  * Title block for a .section-header row (the row itself is styled as a hero
  * card in CSS, so the action buttons stay where they were).
  * @param {string} icon @param {string} title @param {string} accent

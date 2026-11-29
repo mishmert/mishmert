@@ -25,7 +25,7 @@
 // ══════════════════════════════════════════════════════
 // Side-effect import: initializes Sentry if VITE_SENTRY_DSN is set at build.
 // Loaded first so a crash in any later module import still gets reported.
-import { ic } from "./icons.js";
+import { ic, hasIcon } from "./icons.js";
 import "./sentry.js";
 import "./theme.js";
 import { S, persistAvailDraft, persistOfflineCache } from "./state.js";
@@ -180,6 +180,24 @@ function countUpKpis(root) {
     };
     el.textContent = (0).toFixed(dec);
     requestAnimationFrame(step);
+  });
+}
+
+// Card titles are written as "📅 Title" strings all over the views. Swap a
+// leading emoji that has a matching line icon for the <svg>, so titles match
+// the nav/KPI icon style without touching every call site.
+const _TITLE_SEL = ".card-title, .eh-card-title, .title-ic";
+function iconizeTitles(root) {
+  root.querySelectorAll(_TITLE_SEL).forEach((el) => {
+    const t = el.firstChild;
+    if (!t || t.nodeType !== 3) return;
+    const m = /^(\S+)\s+/.exec(t.nodeValue);
+    if (!m || !hasIcon(m[1])) return;
+    t.nodeValue = t.nodeValue.slice(m[0].length);
+    const wrapIc = document.createElement("span");
+    wrapIc.className = "title-lu";
+    wrapIc.appendChild(ic(m[1], 16));
+    el.insertBefore(wrapIc, t);
   });
 }
 
@@ -533,6 +551,7 @@ export function render() {
   });
 
   _lastToast = S.toast;
+  iconizeTitles(app);
   if (_countUpPending) {
     _countUpPending = false;
     countUpKpis(app);

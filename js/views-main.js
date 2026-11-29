@@ -60,6 +60,7 @@ import {
   uiPrompt,
   pageHero,
   pageTitle,
+  greetIcon,
 } from "./utils.js";
 import { render, silentRefresh } from "./main.js";
 import { handleLogout, logAction, saveScheduleToDB, sendEmail } from "./audit.js";
@@ -353,14 +354,17 @@ export function viewHome() {
           },
           dayLabel
         ),
-        e(
-          "div",
-          {
-            style:
-              "font-weight:900;font-size:36px;letter-spacing:-1.3px;line-height:1.08;background:linear-gradient(180deg,var(--c-strongest) 0%,var(--c-text3) 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text",
-          },
-          g.text + ", " + firstName + " " + g.emoji
-        ),
+        e("div", { class: "greet-row" }, [
+          e(
+            "div",
+            {
+              style:
+                "font-weight:900;font-size:36px;letter-spacing:-1.3px;line-height:1.08;background:linear-gradient(180deg,var(--c-strongest) 0%,var(--c-text3) 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text",
+            },
+            g.text + ", " + firstName
+          ),
+          greetIcon(g),
+        ]),
       ])
     );
   }
@@ -540,7 +544,7 @@ export function viewHome() {
 
     const nowCard = div("card", [
       e("div", { style: "display:flex;align-items:center;gap:10px;margin-bottom:14px" }, [
-        e("span", { style: "font-size:20px" }, "🟢"),
+        e("span", { class: "live-dot", "aria-hidden": "true" }),
         e("div", { style: "flex:1" }, [
           e(
             "div",
@@ -680,8 +684,14 @@ export function viewHome() {
               [
                 e(
                   "span",
-                  { style: "font-size:11px;color:var(--c-text2);font-weight:700" },
-                  "⏳ הבא: " + nextShift.sh.label + " (" + nextShift.sh.start + ")"
+                  {
+                    style:
+                      "font-size:11px;color:var(--c-text2);font-weight:700;display:inline-flex;align-items:center;gap:5px",
+                  },
+                  [
+                    ic("hourglass", 13),
+                    "הבא: " + nextShift.sh.label + " (" + nextShift.sh.start + ")",
+                  ]
                 ),
                 e(
                   "span",
@@ -725,7 +735,7 @@ export function viewHome() {
       [
         e(
           "div",
-          { style: "font-weight:700;font-size:14px;color:var(--c-text)" },
+          { class: "title-ic", style: "font-weight:700;font-size:14px;color:var(--c-text)" },
           "📅 השבוע הנוכחי"
         ),
         e(
@@ -787,7 +797,10 @@ export function viewHome() {
     const alertCard = div("card", [
       e(
         "div",
-        { style: "font-weight:700;font-size:14px;color:var(--c-text);margin-bottom:10px" },
+        {
+          class: "title-ic",
+          style: "font-weight:700;font-size:14px;color:var(--c-text);margin-bottom:10px",
+        },
         "🔔 דורש טיפול"
       ),
     ]);

@@ -68,10 +68,14 @@ export function getNotifiedManagers() {
 // app from abroad still gets the greeting that matches their team's day.
 export function getTimeBasedGreeting() {
   const hour = israelNow().getHours();
-  if (hour >= 5 && hour < 12) return { text: "בוקר טוב", emoji: "☀️" }; // 05:00 - 11:59
-  if (hour >= 12 && hour < 17) return { text: "צהריים טובים", emoji: "🌤️" }; // 12:00 - 16:59
-  if (hour >= 17 && hour < 21) return { text: "ערב טוב", emoji: "🌆" }; // 17:00 - 20:59
-  return { text: "לילה טוב", emoji: "🌙" }; // 21:00 - 04:59
+  // icon = Lucide name (js/icons.js), tone = greeting tile gradient (.greet-ic--<tone>)
+  if (hour >= 5 && hour < 12)
+    return { text: "בוקר טוב", emoji: "☀️", icon: "sun", tone: "morning" };
+  if (hour >= 12 && hour < 17)
+    return { text: "צהריים טובים", emoji: "🌤️", icon: "cloud-sun", tone: "noon" };
+  if (hour >= 17 && hour < 21)
+    return { text: "ערב טוב", emoji: "🌆", icon: "sunset", tone: "evening" };
+  return { text: "לילה טוב", emoji: "🌙", icon: "moon-star", tone: "night" };
 }
 
 // Generate cryptographically secure token (64 hex chars = 256 bits entropy)
