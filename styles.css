@@ -3981,36 +3981,24 @@ input.fi[type="time"] {
   flex-wrap: wrap;
 }
 .greet-ic {
-  width: 46px;
-  height: 46px;
-  border-radius: 14px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  color: #fff;
-  border: 1px solid rgba(255, 255, 255, 0.18);
+  font-size: 34px;
+  color: var(--c-text2);
   animation: greetIn 0.7s 0.1s var(--ease-out) both;
 }
+@media (max-width: 768px) {
+  .greet-ic {
+    font-size: 30px;
+  }
+}
+/* Plain line icon, same style as the nav bar — sized to the greeting text */
 .greet-ic .lu {
-  stroke-width: 2;
-  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.25));
-}
-.greet-ic--morning {
-  background: linear-gradient(135deg, #fbbf24, #f97316);
-  box-shadow: 0 10px 26px -10px rgba(249, 115, 22, 0.7);
-}
-.greet-ic--noon {
-  background: linear-gradient(135deg, #f59e0b, #38bdf8);
-  box-shadow: 0 10px 26px -10px rgba(56, 189, 248, 0.6);
-}
-.greet-ic--evening {
-  background: linear-gradient(135deg, #f97316, #db2777 60%, #7c3aed);
-  box-shadow: 0 10px 26px -10px rgba(219, 39, 119, 0.6);
-}
-.greet-ic--night {
-  background: linear-gradient(135deg, #4f46e5, #1e1b4b);
-  box-shadow: 0 10px 26px -10px rgba(99, 102, 241, 0.7);
+  width: 0.9em;
+  height: 0.9em;
+  stroke-width: 1.8;
 }
 @keyframes greetIn {
   from {
@@ -4048,13 +4036,6 @@ input.fi[type="time"] {
   to {
     transform: scale(1.6);
     opacity: 0;
-  }
-}
-@media (max-width: 768px) {
-  .greet-ic {
-    width: 40px;
-    height: 40px;
-    border-radius: 12px;
   }
 }
 
