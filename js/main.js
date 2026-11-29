@@ -62,7 +62,7 @@ const viewEmpSettings = (...a) => getView("viewEmpSettings")(...a);
 const viewManagerBlocks = (...a) => getView("viewManagerBlocks")(...a);
 const viewQualifications = (...a) => getView("viewQualifications")(...a);
 const viewSettings = (...a) => getView("viewSettings")(...a);
-import { filterNavByFeatures, fmtDate } from "./helpers.js";
+import { filterNavByFeatures, fmtDate, isNavActive } from "./helpers.js";
 import { DAYS } from "./constants.js";
 import { sendEmail } from "./audit.js";
 import { sb } from "./sb.js";
@@ -260,7 +260,7 @@ export function render() {
     const isEmpOnly = S.profile?.role === "employee";
     const bottomTabs = isEmpOnly
       ? [
-          { id: "empview", icon: "📋", label: "שלי" },
+          { id: "empview", icon: "🏠", label: "בית" },
           { id: "schedule", icon: "📅", label: "סידור" },
           { id: "mymonth_nav", icon: "📆", label: "החודש שלי" },
           { id: "blocks", icon: "🚫", label: "חסימות" },
@@ -282,22 +282,7 @@ export function render() {
         ];
     const filteredBottomTabs = filterNavByFeatures(bottomTabs);
     filteredBottomTabs.forEach((t) => {
-      // Employee tabs all render inside S.view === "empview", so map the
-      // inner tab back to the bottom-nav item that opened it.
-      const empTabToNav = {
-        shifts: "empview",
-        schedule: "schedule",
-        mymonth: "mymonth_nav",
-        avail: "blocks",
-        vacation: "vacations",
-        swaps_emp: "swaps_nav",
-      };
-      const navKey =
-        isEmpOnly && S.view === "empview" ? empTabToNav[S.empViewTab] || "empview" : S.view;
-      const isActive =
-        navKey === t.id ||
-        (isEmpOnly && t.id === "blocks" && S.view === "blocks") ||
-        (isEmpOnly && t.id === "mymonth_nav" && S.view === "mymonth");
+      const isActive = isNavActive(isEmpOnly, t.id);
       const btn2 = e(
         "button",
         {

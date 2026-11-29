@@ -38,6 +38,7 @@ import {
   getNotifiedManagers,
   getTimeBasedGreeting,
   isFeatureEnabled,
+  isNavActive,
   schedulableEmployees,
 } from "./helpers.js";
 import {
@@ -131,7 +132,7 @@ export function viewHeader() {
   const empOnly = S.profile?.role === "employee";
   const tabs = empOnly
     ? [
-        { id: "empview", icon: "📋", label: "המשמרות שלי" },
+        { id: "empview", icon: "🏠", label: "בית" },
         { id: "schedule", icon: "📅", label: "סידור" },
         { id: "mymonth_nav", icon: "📆", label: "החודש שלי" },
         { id: "blocks", icon: "🚫", label: "חסימות" },
@@ -177,7 +178,7 @@ export function viewHeader() {
           e(
             "button",
             {
-              class: "nav-btn" + (S.view === t.id ? " active" : ""),
+              class: "nav-btn" + (isNavActive(empOnly, t.id) ? " active" : ""),
               title: t.label, // tooltip when label is hidden on narrow desktops
               onclick: () => {
                 haptic(8); // subtle click feedback on tap
@@ -5119,6 +5120,7 @@ export function viewEmpView() {
               {
                 style: `background:${urgency ? "#EF444422" : "#F59E0B22"};border:1px solid ${urgency ? "#EF444466" : "#F59E0B66"};border-radius:12px;padding:12px 14px;margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer`,
                 onclick: () => {
+                  S.view = "empview";
                   S.empViewTab = "avail";
                   render();
                 },
@@ -5170,18 +5172,22 @@ export function viewEmpView() {
     ["vacation", "🌴 היעדרויות"],
     ["swaps_emp", "🔄 חילופים"],
   ];
-  wrap.appendChild(
-    e(
-      "div",
-      { class: "emp-view-tabs" },
-      tabs.map(([id, lbl]) =>
-        btn("ev-tab" + (S.empViewTab === id ? " active" : ""), lbl, () => {
-          S.empViewTab = id;
-          render();
-        })
+  // Real employees already navigate with the header (desktop) and the bottom
+  // bar (mobile); this inner tab row was a duplicate second bar. Keep it only
+  // for a manager previewing as an employee, where the header shows manager tabs.
+  if (S.profile?.role !== "employee")
+    wrap.appendChild(
+      e(
+        "div",
+        { class: "emp-view-tabs" },
+        tabs.map(([id, lbl]) =>
+          btn("ev-tab" + (S.empViewTab === id ? " active" : ""), lbl, () => {
+            S.empViewTab = id;
+            render();
+          })
+        )
       )
-    )
-  );
+    );
 
   if (S.empViewTab === "shifts") {
     // Employee home — see js/emp-home.js

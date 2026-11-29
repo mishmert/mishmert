@@ -85,3 +85,25 @@ export function generateSecureToken() {
 export function isValidEmail(email) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 }
+
+/**
+ * Which top/bottom nav item should be highlighted. Employee tabs all render
+ * inside view "empview" (or are redirected into it from schedule/blocks/
+ * vacations/swaps), so map the inner tab back to the nav item that opened it.
+ * @param {boolean} empOnly
+ * @param {string} navId
+ */
+export function isNavActive(empOnly, navId) {
+  if (!empOnly) return S.view === navId;
+  const redirected = { schedule: 1, blocks: 1, vacations: 1, swaps: 1, empview: 1 };
+  if (!redirected[S.view]) return S.view === navId;
+  const tabToNav = {
+    shifts: ["empview"],
+    schedule: ["schedule"],
+    mymonth: ["mymonth_nav"],
+    avail: ["blocks"],
+    vacation: ["vacations"],
+    swaps_emp: ["swaps", "swaps_nav"],
+  };
+  return (tabToNav[S.empViewTab] || ["empview"]).includes(navId);
+}

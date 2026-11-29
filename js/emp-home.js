@@ -56,6 +56,7 @@ function durH(start, end) {
 }
 
 function goTab(tab) {
+  S.view = "empview"; // schedule/blocks/vacations/swaps views force their own tab
   S.empViewTab = tab;
   render();
 }
