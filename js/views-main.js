@@ -86,6 +86,7 @@ import {
   loadSwapRequests,
   loadVacations,
 } from "./data.js";
+import { captureError } from "./sentry.js";
 import { runSmartSchedule } from "./scheduler.js";
 import { toggleTheme } from "./theme.js";
 import {
@@ -939,7 +940,18 @@ export function viewSchedule() {
             S.selectedCell = null;
             loadSchedule().then(() => render());
           }),
-      isManager() ? btn("btn-green", "⚡ שיבוץ אוטומטי", runSmartSchedule) : null,
+      isManager()
+        ? btn("btn-green", "⚡ שיבוץ אוטומטי", async () => {
+            // Never fail silently: the button used to "do nothing" when the run threw.
+            try {
+              await runSmartSchedule();
+            } catch (err) {
+              console.error("runSmartSchedule failed:", err);
+              captureError(err, { where: "runSmartSchedule" });
+              toast("השיבוץ האוטומטי נכשל — " + friendlyError(err), "err");
+            }
+          })
+        : null,
       isManager()
         ? btn(
             canUndo() ? "btn-orange" : "btn-sm btn-sm-gray",

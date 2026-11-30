@@ -24,7 +24,8 @@
 import { S } from "./state.js";
 import { pushScheduleHistory } from "./history.js";
 import { loadAvailSubmissions } from "./data.js";
-import { getWeekDates, toast } from "./utils.js";
+import { friendlyError, getWeekDates, toast } from "./utils.js";
+import { captureError } from "./sentry.js";
 import { sb } from "./sb.js";
 import { schedulableEmployees } from "./helpers.js";
 import { DAYS, SHIFTS, runRules } from "./constants.js";
@@ -168,7 +169,19 @@ export async function runSmartSchedule() {
   const shiftIds = SHIFTS.map((s) => s.id);
   const newSched = {};
   const totalCount = {};
-  const shiftTypeCount = {};
+  // Auto-creates a per-employee bucket on first access, so an id that isn't in
+  // schedulableEmployees() (e.g. a locked slot holding an excluded manager) can't
+  // crash the run with "Cannot read properties of undefined".
+  /** @type {Record<string, Record<string, number>>} */
+  const shiftTypeCount = new Proxy(
+    {},
+    {
+      get(t, k) {
+        if (typeof k === "string" && !(k in t)) t[k] = {};
+        return t[k];
+      },
+    }
+  );
 
   const weekendCount = {};
   schedulableEmployees().forEach((emp) => {
@@ -361,7 +374,12 @@ export async function runSmartSchedule() {
       // here, in one place, so there's no drift between "what's in the RULES definitions"
       // and "what the auto-scheduler actually runs" — they're the same thing now.
       const alreadyInSlot = new Set(newSched[dateStr][shiftId]);
-      const shuffledEmps = [...S.employees].sort(() => Math.random() - 0.5);
+      // Only people who are on the schedule. S.employees also holds managers marked
+      // schedule_excluded (and deleted profiles); picking one of them used to crash
+      // the run (their counters are never initialised) before anything was saved.
+      const shuffledEmps = schedulableEmployees()
+        .filter((emp) => !emp.is_deleted)
+        .sort(() => Math.random() - 0.5);
       const scored = shuffledEmps
         .filter((emp) => !lockedEmpIds.includes(emp.id) && !alreadyInSlot.has(emp.id))
         .map((emp) => {
@@ -431,6 +449,7 @@ export async function runSmartSchedule() {
       newSched[dateStr][shiftId].push(...toAdd);
       toAdd.forEach((id) => {
         totalCount[id] = (totalCount[id] || 0) + 1;
+        if (!shiftTypeCount[id]) shiftTypeCount[id] = {};
         shiftTypeCount[id][shiftId] = (shiftTypeCount[id][shiftId] || 0) + 1;
         if (isWeekend) weekendCount[id] = (weekendCount[id] || 0) + 1;
       });
@@ -765,65 +784,71 @@ export async function runSmartSchedule() {
   // Save immediately (no debounce)
   clearTimeout(_saveTimer);
   (async () => {
-    if (!S.profile?.business_id) return;
-    const weekStart = getWeekDates(S.weekOffset)[0];
-    let { data: sched } = await sb
-      .from("schedules")
-      .select("id")
-      .eq("business_id", S.profile.business_id)
-      .eq("week_start", weekStart)
-      .maybeSingle();
-    if (!sched) {
-      const { data: ns } = await sb
+    try {
+      if (!S.profile?.business_id) return;
+      const weekStart = getWeekDates(S.weekOffset)[0];
+      let { data: sched } = await sb
         .from("schedules")
-        .insert({
-          business_id: S.profile.business_id,
-          week_start: weekStart,
-          created_by: S.user.id,
-        })
-        .select()
-        .single();
-      sched = ns;
-    }
-    if (!sched) return;
-    S.schedule.id = sched.id;
-    await sb.from("assignments").delete().eq("schedule_id", sched.id);
-    const rows = [];
-    Object.entries(S.schedule).forEach(([date, shifts]) => {
-      if (date === "id" || !shifts || typeof shifts !== "object") return;
-      Object.entries(shifts).forEach(([shift, empIds]) => {
-        if (!Array.isArray(empIds)) return;
-        const unique = [...new Set(empIds)];
-        unique.forEach((empId) => {
-          rows.push({ schedule_id: sched.id, employee_id: empId, date, shift });
+        .select("id")
+        .eq("business_id", S.profile.business_id)
+        .eq("week_start", weekStart)
+        .maybeSingle();
+      if (!sched) {
+        const { data: ns } = await sb
+          .from("schedules")
+          .insert({
+            business_id: S.profile.business_id,
+            week_start: weekStart,
+            created_by: S.user.id,
+          })
+          .select()
+          .single();
+        sched = ns;
+      }
+      if (!sched) return;
+      S.schedule.id = sched.id;
+      await sb.from("assignments").delete().eq("schedule_id", sched.id);
+      const rows = [];
+      Object.entries(S.schedule).forEach(([date, shifts]) => {
+        if (date === "id" || !shifts || typeof shifts !== "object") return;
+        Object.entries(shifts).forEach(([shift, empIds]) => {
+          if (!Array.isArray(empIds)) return;
+          const unique = [...new Set(empIds)];
+          unique.forEach((empId) => {
+            rows.push({ schedule_id: sched.id, employee_id: empId, date, shift });
+          });
         });
       });
-    });
-    if (rows.length)
-      await sb
-        .from("assignments")
-        .upsert(rows, { onConflict: "schedule_id,employee_id,date,shift" });
-    logAction("auto_schedule", {
-      week_start:
-        weekDates[0].getFullYear() +
-        "-" +
-        String(weekDates[0].getMonth() + 1).padStart(2, "0") +
-        "-" +
-        String(weekDates[0].getDate()).padStart(2, "0"),
-      count: Object.keys(newSched).length,
-    });
-    // Compute distribution stats — surface them so the user sees whether the balance is fair.
-    const counts = Object.values(totalCount).filter((c) => c > 0);
-    const minC = counts.length ? Math.min(...counts) : 0;
-    const maxC = counts.length ? Math.max(...counts) : 0;
-    const spread = maxC - minC;
-    const fairnessMsg =
-      spread <= 1
-        ? "שיבוץ אוטומטי — חלוקה מאוזנת ✓"
-        : spread <= 2
-          ? "שיבוץ אוטומטי (פער " + spread + " משמרות) ✓"
-          : "שיבוץ אוטומטי — פער " + spread + " משמרות ⚠";
-    toast(fairnessMsg);
+      if (rows.length)
+        await sb
+          .from("assignments")
+          .upsert(rows, { onConflict: "schedule_id,employee_id,date,shift" });
+      logAction("auto_schedule", {
+        week_start:
+          weekDates[0].getFullYear() +
+          "-" +
+          String(weekDates[0].getMonth() + 1).padStart(2, "0") +
+          "-" +
+          String(weekDates[0].getDate()).padStart(2, "0"),
+        count: Object.keys(newSched).length,
+      });
+      // Compute distribution stats — surface them so the user sees whether the balance is fair.
+      const counts = Object.values(totalCount).filter((c) => c > 0);
+      const minC = counts.length ? Math.min(...counts) : 0;
+      const maxC = counts.length ? Math.max(...counts) : 0;
+      const spread = maxC - minC;
+      const fairnessMsg =
+        spread <= 1
+          ? "שיבוץ אוטומטי — חלוקה מאוזנת ✓"
+          : spread <= 2
+            ? "שיבוץ אוטומטי (פער " + spread + " משמרות) ✓"
+            : "שיבוץ אוטומטי — פער " + spread + " משמרות ⚠";
+      toast(fairnessMsg);
+    } catch (err) {
+      console.error("auto-schedule save failed:", err);
+      captureError(err, { where: "runSmartSchedule.save" });
+      toast("שמירת השיבוץ האוטומטי נכשלה — " + friendlyError(err), "err");
+    }
   })();
   render();
 }
