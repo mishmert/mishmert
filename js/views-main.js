@@ -5734,6 +5734,19 @@ export function viewEmpView() {
           : null,
       })
     );
+    // Tell the employee when a manager filled in this week's constraints for them.
+    const _bySub = (S.availSubmissions || []).find(
+      (a) => a.employee_id === emp.id && a.week_start === _targetWeekDates[0]
+    );
+    if (_bySub?.submitted_by && _bySub.submitted_by !== emp.id) {
+      wrap.appendChild(
+        e("div", { class: "mb-pick-note", style: "margin:0 0 14px" }, [
+          "📝 ",
+          e("b", {}, getEmp(_bySub.submitted_by)?.name || "המנהל"),
+          " הגיש/ה עבורך את החסימות לשבוע הזה. אפשר לעדכן ולשלוח מחדש.",
+        ])
+      );
+    }
 
     if (isPastDeadline) {
       const card = div("card", [
@@ -6175,10 +6188,12 @@ export function viewEmpView() {
                       reason: "",
                     };
                   });
-                  await submitAvailability(emp.id, targetStart, slots, specialMsg || "חסימות");
+                  if (
+                    !(await submitAvailability(emp.id, targetStart, slots, specialMsg || "חסימות"))
+                  )
+                    return;
                   S.availDraft = {};
                   S.blockReasons = {};
-                  toast("נשלח בהצלחה ✓");
                   render();
                 },
                 { style: "flex:1" }

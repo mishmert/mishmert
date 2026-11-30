@@ -2626,7 +2626,7 @@ export function viewManagerBlocks() {
   if (!S.mgrBlocksTab) S.mgrBlocksTab = "team";
   const tabRow = e("div", { style: "display:flex;gap:6px;margin-bottom:14px" });
   [
-    { id: "mine", label: "🚫 החסימות שלי" },
+    { id: "mine", label: "📝 הגשת חסימות" },
     { id: "team", label: "👥 חסימות עובדים" },
   ].forEach((t) => {
     const isActive = S.mgrBlocksTab === t.id;
@@ -2655,8 +2655,64 @@ export function viewManagerBlocks() {
 
   // "My blocks" tab - reuse employee block form
   if (S.mgrBlocksTab === "mine") {
-    const emp = S.employees.find((e) => e.id === S.user.id);
+    // A manager submits for themselves by default, or picks an employee who
+    // can't submit on their own (RLS avail_*_manager allows it, AAL2 only).
+    const forId = S.mgrBlocksFor || S.user.id;
+    const emp =
+      S.employees.find((e) => e.id === forId) || S.employees.find((e) => e.id === S.user.id);
+    const forOther = !!emp && emp.id !== S.user.id;
     if (emp) {
+      const pickWeek = getWeekDates(
+        S.availTargetOffset !== null && S.availTargetOffset !== undefined
+          ? S.availTargetOffset
+          : _blockPresetBase()
+      )[0];
+      const submittedIds = new Set(
+        (S.availSubmissions || [])
+          .filter((s) => s.week_start === pickWeek)
+          .map((s) => s.employee_id)
+      );
+      const others = S.employees
+        .filter((x) => x.id !== S.user.id && !x.is_deleted)
+        .sort((a, b) => (a.name || "").localeCompare(b.name || "", "he"));
+      const picker = e("select", {
+        class: "fi",
+        style: "flex:1;min-width:0",
+        onchange: (ev) => {
+          S.mgrBlocksFor = ev.target.value === S.user.id ? null : ev.target.value;
+          S.availDraft = {};
+          S._draftWeek = null;
+          S._draftCleared = false;
+          render();
+        },
+      });
+      const opt = (id, label) => {
+        const o = e("option", { value: id }, label);
+        if (id === emp.id) o.selected = true;
+        return o;
+      };
+      picker.appendChild(opt(S.user.id, "אני (" + (S.profile?.name || "") + ")"));
+      others.forEach((x) =>
+        picker.appendChild(
+          opt(x.id, x.name + (submittedIds.has(x.id) ? "  ✓ הגיש" : "  — לא הגיש"))
+        )
+      );
+      wrap.appendChild(
+        div("card eh-card mb-pick" + (forOther ? " is-other" : ""), [
+          e("div", { class: "mb-pick-row" }, [
+            e("div", { class: "mb-pick-lbl" }, "👤 הגשה עבור"),
+            picker,
+          ]),
+          forOther
+            ? e("div", { class: "mb-pick-note" }, [
+                "⚠️ את/ה מגיש/ה חסימות בשם ",
+                e("b", {}, emp.name),
+                '. הן יחליפו חסימות קיימות לאותו שבוע, ויסומנו כ"הוגש ע״י מנהל".',
+              ])
+            : null,
+        ])
+      );
+
       const presetBase = _blockPresetBase(); // 1 normally, 2 from Saturday onward
       const targetOffset =
         S.availTargetOffset !== null && S.availTargetOffset !== undefined
@@ -2989,7 +3045,9 @@ export function viewManagerBlocks() {
             ? (blockLimits.weekend?.[sh.id] ?? 1)
             : (blockLimits.weekday?.[sh.id] ?? 3);
           const shiftUsed = getMgrBlockCount(sh.id, isWeekend);
-          const atLimit = !picked && shiftUsed >= shiftLimit;
+          // Limits are the employee's own quota; a manager filling in for
+          // someone else isn't bound by them.
+          const atLimit = !forOther && !picked && shiftUsed >= shiftLimit;
 
           shiftsRow.appendChild(
             e(
@@ -3099,11 +3157,11 @@ export function viewManagerBlocks() {
                     reason: "",
                   };
                 });
-                await submitAvailability(emp.id, targetStart, slots, mgrNote || "חסימות");
+                if (!(await submitAvailability(emp.id, targetStart, slots, mgrNote || "חסימות")))
+                  return;
                 S.availDraft = {};
                 S._draftWeek = null;
                 S._draftCleared = false;
-                toast("חסימות נשלחו ✓");
                 render();
               },
               { style: "flex:1" }
@@ -3167,6 +3225,41 @@ export function viewManagerBlocks() {
     (sub) => sub.week_start === viewWeekStart && getEmp(sub.employee_id)
   );
 
+  // Jump to the "submit constraints" tab on behalf of an employee, for the week
+  // being viewed here.
+  const submitFor = (id) => {
+    S.mgrBlocksTab = "mine";
+    S.mgrBlocksFor = id === S.user.id ? null : id;
+    S.availTargetOffset = S.blocksWeekOffset;
+    S.availDraft = {};
+    S._draftWeek = null;
+    S._draftCleared = false;
+    render();
+  };
+
+  // Who hasn't submitted for this week yet — with a one-tap "submit for them".
+  const submittedSet = new Set(weekSubs.map((s) => s.employee_id));
+  const missing = schedulableEmployees().filter((x) => !submittedSet.has(x.id));
+  if (missing.length) {
+    wrap.appendChild(
+      div("card eh-card", [
+        e("div", { class: "eh-card-head" }, [
+          e("div", { class: "eh-card-title" }, "⏳ עוד לא הגישו"),
+          e("div", { class: "eh-card-sub" }, missing.length + " עובדים"),
+        ]),
+        ...missing.map((x) =>
+          e("div", { class: "mb-miss" }, [
+            e("span", { class: "mb-miss-dot", style: "background:" + ec(empIdx(x.id)) }),
+            e("span", { class: "mb-miss-name" }, x.name),
+            btn("btn-sm btn-sm-blue", x.id === S.user.id ? "📝 הגש" : "📝 הגש עבורו", () =>
+              submitFor(x.id)
+            ),
+          ])
+        ),
+      ])
+    );
+  }
+
   if (weekSubs.length === 0) {
     wrap.appendChild(
       div("card", [
@@ -3182,7 +3275,9 @@ export function viewManagerBlocks() {
 
   // Flatten slots into individual blocks, grouped by employee
   const byEmp = {};
+  const subOf = {};
   weekSubs.forEach((sub) => {
+    subOf[sub.employee_id] = sub;
     if (!byEmp[sub.employee_id]) byEmp[sub.employee_id] = [];
     (sub.slots || []).forEach((sl) => {
       byEmp[sub.employee_id].push({
@@ -3233,8 +3328,20 @@ export function viewManagerBlocks() {
             { style: "font-weight:800;font-size:15px;color:var(--c-text)" },
             emp?.name || "עובד לא ידוע"
           ),
-          e("div", { style: "font-size:11px;color:var(--c-muted)" }, blocks.length + " חסימות"),
+          e("div", { style: "font-size:11px;color:var(--c-muted)" }, [
+            blocks.length + " חסימות",
+            subOf[empId]?.submitted_by && subOf[empId].submitted_by !== empId
+              ? e(
+                  "span",
+                  { class: "mb-by-mgr" },
+                  "הוגש ע״י " + (getEmp(subOf[empId].submitted_by)?.name?.split(" ")[0] || "מנהל")
+                )
+              : null,
+          ]),
         ]),
+        btn("btn-sm btn-sm-gray", "✏️ ערוך", () => submitFor(empId), {
+          title: "עריכת החסימות בשם העובד",
+        }),
       ])
     );
 

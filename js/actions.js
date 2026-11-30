@@ -1452,8 +1452,11 @@ export async function _ensureScheduleRow(date) {
   return created;
 }
 
+// Returns true on success. A manager may submit for another employee of the
+// same business (RLS avail_*_manager, AAL2 required); the server stamps
+// submitted_by with the real caller.
 export async function submitAvailability(empId, weekStart, slots, note) {
-  await sb.from("availability_submissions").upsert(
+  const { error } = await sb.from("availability_submissions").upsert(
     {
       employee_id: empId,
       business_id: S.profile.business_id,
@@ -1463,7 +1466,22 @@ export async function submitAvailability(empId, weekStart, slots, note) {
     },
     { onConflict: "employee_id,week_start" }
   );
-  toast("חסימות נשלחו ✓");
+  if (error) {
+    console.warn("submitAvailability failed:", error);
+    toast(friendlyError(error), "err");
+    return false;
+  }
+  const onBehalf = empId !== S.user?.id;
+  if (onBehalf) {
+    logAction("availability_submitted_on_behalf", {
+      employee_id: empId,
+      week_start: weekStart,
+      blocks: slots.length,
+    });
+  }
+  toast(
+    onBehalf ? "החסימות נשלחו עבור " + (getEmp(empId)?.name || "העובד") + " ✓" : "חסימות נשלחו ✓"
+  );
   // Reload availability submissions immediately and re-render so the user sees
   // their just-submitted blocks right away — silentRefresh() would skip because
   // isUserBusy() returns true on the blocks view.
@@ -1476,4 +1494,5 @@ export async function submitAvailability(empId, weekStart, slots, note) {
   } catch (err) {
     console.warn("post-submit reload failed:", err);
   }
+  return true;
 }
