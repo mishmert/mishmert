@@ -41,6 +41,8 @@ const CACHE_KEY = (bizId) => "mm-shiftcfg-" + bizId;
 // like "night" / "morning2" or day numbers 5 / 6. On config_version 1 they
 // answer with the original SOC behaviour.
 let _biz = null;
+let _rows = null; // last { types, overrides } loaded for a v2 business
+export const getShiftRows = () => _rows;
 export const setShiftBusiness = (b) => (_biz = b || null);
 
 // SOC ids on config_version 1 (no SHIFT_META).
@@ -82,6 +84,76 @@ export function idsForDow(dow) {
   if (DAY_TABLE[dow]) return DAY_TABLE[dow].map((s) => s.id);
   const ids = SHIFTS.map((s) => s.id);
   return isWeekendDow(dow) ? ids.filter((s) => s !== "afternoon" && s !== "morning2") : ids;
+}
+
+export const isWorkDow = (dow) => workDays().includes(dow);
+const DAY_NAMES = ["ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת"];
+
+// What an employee can block on a given weekday: one option per shift group
+// that runs that day (בוקר covers בוקר + בוקר ב׳). { id, label, color }.
+// Shift definitions (with that day's hours) for a weekday.
+export function defsForDow(dow) {
+  if (DAY_TABLE[dow]) return DAY_TABLE[dow];
+  if (isWeekendDow(dow) && DAY_SHIFT_OVERRIDES[dow]) return DAY_SHIFT_OVERRIDES[dow];
+  const ov = DAY_SHIFT_OVERRIDES[dow] || [];
+  return SHIFTS.filter((s) => idsForDow(dow).includes(s.id)).map(
+    (s) => ov.find((o) => o.id === s.id) || s
+  );
+}
+const _min = (hm) => {
+  const [h, m] = String(hm || "00:00")
+    .split(":")
+    .map(Number);
+  return h * 60 + m;
+};
+// { id, label, color, start, end } — start/end span every shift in the group.
+export function blockOptionsForDow(dow) {
+  const out = [];
+  const defs = defsForDow(dow);
+  idsForDow(dow).forEach((id) => {
+    const g = groupOf(id);
+    if (out.some((o) => o.id === g)) return;
+    const first = SHIFTS.find((s) => groupOf(s.id) === g) || SHIFTS.find((s) => s.id === id);
+    const members = defs.filter((d) => groupOf(d.id) === g);
+    let start = null,
+      end = null,
+      bestS = Infinity,
+      bestE = -Infinity;
+    members.forEach((d) => {
+      const st = _min(d.start);
+      let en = _min(d.end);
+      if (en <= st) en += 1440;
+      if (st < bestS) ((bestS = st), (start = d.start));
+      if (en > bestE) ((bestE = en), (end = d.end));
+    });
+    out.push({ id: g, label: first?.label || g, color: first?.color || "#64748B", start, end });
+  });
+  return out;
+}
+// Block options across all regular (weekend=false) or weekend work days.
+export function blockOptionsFor(weekend) {
+  const out = [];
+  workDays()
+    .filter((d) => isWeekendDow(d) === weekend)
+    .forEach((d) =>
+      blockOptionsForDow(d).forEach((o) => {
+        if (!out.some((x) => x.id === o.id)) out.push(o);
+      })
+    );
+  // Keep the business's group order.
+  const order = shiftGroups();
+  return out.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+}
+// Work days of one category, as a label: "ראשון — חמישי" or "שני, רביעי".
+export function dayGroupLabel(weekend) {
+  const ds = workDays()
+    .filter((d) => isWeekendDow(d) === weekend)
+    .sort((a, b) => a - b);
+  if (!ds.length) return "";
+  const consecutive = ds.every((d, i) => i === 0 || d === ds[i - 1] + 1);
+  if (ds.length === 1) return DAY_NAMES[ds[0]];
+  if (consecutive) return DAY_NAMES[ds[0]] + " — " + DAY_NAMES[ds[ds.length - 1]];
+  return ds.map((d) => DAY_NAMES[d]).join(", ");
 }
 
 // How many people a shift needs on a weekday.
@@ -185,9 +257,11 @@ export function buildShiftModel(types, overrides, business) {
   //   own=false → the day uses the base SHIFTS object itself
   //   own=true  → a separate per-day object (weekend day, or hours override)
   const days = {};
+  const workDaysList = business?.work_days || [0, 1, 2, 3, 4, 5, 6];
   for (let dow = 0; dow < 7; dow++) {
     const isWe = weekendDays.includes(dow);
     days[dow] = [];
+    if (!workDaysList.includes(dow)) continue; // closed day: no shifts at all
     active.forEach((t, i) => {
       if (!meta[t.key].days.includes(dow)) return;
       const o = ovBy[t.id]?.[dow];
@@ -263,6 +337,7 @@ export async function loadShiftConfig(sb, business) {
   _biz = business;
   try {
     const rows = await fetchRows(sb, business.id);
+    _rows = rows;
     applyShiftModel(buildShiftModel(rows.types, rows.overrides, business));
     try {
       localStorage.setItem(CACHE_KEY(business.id), JSON.stringify(rows));
@@ -283,6 +358,7 @@ export function restoreShiftConfigFromCache(business) {
     const rows = JSON.parse(localStorage.getItem(CACHE_KEY(business.id)) || "null");
     if (!rows?.types?.length) return false;
     _biz = business;
+    _rows = rows;
     applyShiftModel(buildShiftModel(rows.types, rows.overrides, business));
     return true;
   } catch (_) {

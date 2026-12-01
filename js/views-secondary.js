@@ -22,7 +22,20 @@
 // ══════════════════════════════════════════════════════
 "use strict";
 
-import { persistShiftHours, persistTargets } from "./shift-config.js";
+import { shiftEditorCard } from "./shift-editor.js";
+import {
+  blockOptionsFor,
+  blockOptionsForDow,
+  dayGroupLabel,
+  idsOfKind,
+  isConfigV2,
+  isExtraShift,
+  isWeekendDow,
+  isWorkDow,
+  kindOf,
+  persistShiftHours,
+  persistTargets,
+} from "./shift-config.js";
 import { ic } from "./icons.js";
 import {
   btn,
@@ -240,526 +253,12 @@ export function viewSettings() {
     wrap.appendChild(resetCard);
   }
 
-  if (!S.settingsData)
-    S.settingsData = {
-      morningStart: SHIFTS[0].start,
-      morningEnd: SHIFTS[0].end,
-      morning2Start: SHIFTS[1].start,
-      morning2End: SHIFTS[1].end,
-      afternoonStart: SHIFTS[2].start,
-      afternoonEnd: SHIFTS[2].end,
-      nightStart: SHIFTS[3].start,
-      nightEnd: SHIFTS[3].end,
-      emailNotify: true,
-    };
+  // Shifts, hours and headcounts. config_version 2 businesses get the generic
+  // editor (shift-editor.js); the SOC-era cards stay for config_version 1.
+  if (isConfigV2()) wrap.appendChild(shiftEditorCard());
+  else appendLegacyShiftCards(wrap);
+  if (!S.settingsData) S.settingsData = {};
   const sd = S.settingsData;
-
-  // Shift hours settings
-  const shiftCard = div("card", [e("div", { class: "card-title" }, "🕐 שעות משמרות")]);
-  // Which shift types are relevant for THIS business — self-service (any admin), not just the platform super admin.
-  const SHIFT_TYPE_LABELS = {
-    morning: "בוקר",
-    morning2: "בוקר ב׳",
-    afternoon: "צהריים",
-    night: "לילה",
-  };
-  const weekdaySelSet = new Set(
-    S.business?.shift_config?.weekday_shifts || ["morning", "morning2", "afternoon", "night"]
-  );
-  const weekendSelSet = new Set(S.business?.shift_config?.weekend_shifts || ["morning", "night"]);
-  const shiftTypesCard = div("card", [
-    e("div", { class: "card-title" }, "🎛️ אילו משמרות רלוונטיות לעסק שלכם"),
-  ]);
-  shiftTypesCard.appendChild(
-    e(
-      "div",
-      { style: "font-size:12px;color:var(--c-text2);margin-bottom:12px" },
-      "לא כל עסק צריך את כל סוגי המשמרות (למשל: אין משמרת לילה), ובסופ״ש לפעמים רלוונטיות פחות משמרות מאשר בימי חול."
-    )
-  );
-
-  shiftTypesCard.appendChild(
-    e("div", { style: "font-size:11px;color:var(--c-muted);margin-bottom:6px" }, "ימי חול (א׳-ה׳)")
-  );
-  const wdTypesWrap = e("div", { style: "display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px" });
-  Object.keys(SHIFT_TYPE_LABELS).forEach((key) => {
-    const isOn = weekdaySelSet.has(key);
-    wdTypesWrap.appendChild(
-      e(
-        "label",
-        {
-          style: `display:flex;align-items:center;gap:6px;background:var(--c-bg);border:1px solid ${isOn ? "#3B82F6aa" : "var(--c-line)"};border-radius:10px;padding:8px 12px;cursor:pointer`,
-        },
-        [
-          e("input", {
-            type: "checkbox",
-            checked: isOn ? "checked" : null,
-            onchange: (ev) => {
-              if (ev.target.checked) weekdaySelSet.add(key);
-              else weekdaySelSet.delete(key);
-            },
-          }),
-          e("span", { style: "font-size:13px;color:var(--c-text)" }, SHIFT_TYPE_LABELS[key]),
-        ]
-      )
-    );
-  });
-  shiftTypesCard.appendChild(wdTypesWrap);
-
-  shiftTypesCard.appendChild(
-    e("div", { style: "font-size:11px;color:var(--c-muted);margin-bottom:6px" }, "שישי-שבת")
-  );
-  const weTypesWrap = e("div", { style: "display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px" });
-  Object.keys(SHIFT_TYPE_LABELS).forEach((key) => {
-    const isOn = weekendSelSet.has(key);
-    weTypesWrap.appendChild(
-      e(
-        "label",
-        {
-          style: `display:flex;align-items:center;gap:6px;background:var(--c-bg);border:1px solid ${isOn ? "#F59E0Baa" : "var(--c-line)"};border-radius:10px;padding:8px 12px;cursor:pointer`,
-        },
-        [
-          e("input", {
-            type: "checkbox",
-            checked: isOn ? "checked" : null,
-            onchange: (ev) => {
-              if (ev.target.checked) weekendSelSet.add(key);
-              else weekendSelSet.delete(key);
-            },
-          }),
-          e("span", { style: "font-size:13px;color:var(--c-text)" }, SHIFT_TYPE_LABELS[key]),
-        ]
-      )
-    );
-  });
-  shiftTypesCard.appendChild(weTypesWrap);
-
-  shiftTypesCard.appendChild(
-    btn(
-      "btn-add",
-      "💾 שמור אילו משמרות רלוונטיות",
-      async () => {
-        if (weekdaySelSet.size === 0) {
-          toast("בחר לפחות סוג משמרת אחד לימי חול", "err");
-          return;
-        }
-        const shiftConfig = {
-          weekday_shifts: Array.from(weekdaySelSet),
-          weekend_shifts: Array.from(weekendSelSet),
-        };
-        const { error } = await sb
-          .from("businesses")
-          .update({ shift_config: shiftConfig })
-          .eq("id", S.profile.business_id);
-        if (error) {
-          toast("שמירה נכשלה — " + friendlyError(error), "err");
-          return;
-        }
-        S.business.shift_config = shiftConfig;
-        toast("✓ נשמר — ייכנס לתוקף בכניסה הבאה למערכת");
-        render();
-      },
-      { style: "width:100%" }
-    )
-  );
-  wrap.appendChild(shiftTypesCard);
-
-  const shiftDefs = [
-    { id: "morning", label: "בוקר", sk: "morning" },
-    { id: "morning2", label: "בוקר ב׳", sk: "morning2" },
-    { id: "afternoon", label: "צהריים", sk: "afternoon" },
-    { id: "night", label: "לילה", sk: "night" },
-  ];
-  shiftDefs.forEach((sh) => {
-    const shColor = SHIFT_BY_ID[sh.id]?.color || "#94A3B8";
-    shiftCard.appendChild(
-      e(
-        "div",
-        {
-          style:
-            "display:flex;align-items:center;gap:8px;margin-bottom:8px;background:var(--c-bg);border-radius:10px;padding:8px 12px;border:1px solid " +
-            shColor +
-            "33",
-        },
-        [
-          e(
-            "div",
-            { style: "font-weight:700;font-size:12px;color:" + shColor + ";min-width:55px" },
-            sh.label
-          ),
-          // Explicit visual layout: START field on the right (with "מ-" label), END on the left (with "עד" label)
-          e("div", { style: "flex:1;min-width:0;display:flex;flex-direction:column;gap:2px" }, [
-            e("div", { style: "font-size:10px;color:var(--c-muted);text-align:center" }, "מ־"),
-            e("input", {
-              type: "time",
-              value: sd[sh.sk + "Start"] || SHIFT_BY_ID[sh.id]?.start || "07:00",
-              class: "fi",
-              style: "padding:8px 10px;font-size:14px;text-align:center",
-              onchange: (ev) => {
-                sd[sh.sk + "Start"] = ev.target.value;
-              },
-            }),
-          ]),
-          e("div", { style: "flex:1;min-width:0;display:flex;flex-direction:column;gap:2px" }, [
-            e("div", { style: "font-size:10px;color:var(--c-muted);text-align:center" }, "עד"),
-            e("input", {
-              type: "time",
-              value: sd[sh.sk + "End"] || SHIFT_BY_ID[sh.id]?.end || "15:00",
-              class: "fi",
-              style: "padding:8px 10px;font-size:14px;text-align:center",
-              onchange: (ev) => {
-                sd[sh.sk + "End"] = ev.target.value;
-              },
-            }),
-          ]),
-        ]
-      )
-    );
-  });
-  shiftCard.appendChild(
-    btn("btn-add", "שמור שעות", async () => {
-      // Update in-memory SHIFTS arrays (correct indices: 0=morning, 1=morning2, 2=afternoon, 3=night)
-      if (sd.morningStart && sd.morningEnd) {
-        SHIFTS[0].start = sd.morningStart;
-        SHIFTS[0].end = sd.morningEnd;
-      }
-      if (sd.morning2Start && sd.morning2End) {
-        SHIFTS[1].start = sd.morning2Start;
-        SHIFTS[1].end = sd.morning2End;
-      }
-      if (sd.afternoonStart && sd.afternoonEnd) {
-        SHIFTS[2].start = sd.afternoonStart;
-        SHIFTS[2].end = sd.afternoonEnd;
-      }
-      if (sd.nightStart && sd.nightEnd) {
-        SHIFTS[3].start = sd.nightStart;
-        SHIFTS[3].end = sd.nightEnd;
-      }
-      // Persist to DB so it survives refresh + other managers see it.
-      // Include the per-day weekend / Thu-night keys read from the live
-      // DAY_SHIFT_OVERRIDES so hitting "שמור שעות" on the weekday card
-      // doesn't wipe the weekend values the other card persists.
-      const shiftHours = {
-        morning: { start: SHIFTS[0].start, end: SHIFTS[0].end },
-        morning2: { start: SHIFTS[1].start, end: SHIFTS[1].end },
-        afternoon: { start: SHIFTS[2].start, end: SHIFTS[2].end },
-        night: { start: SHIFTS[3].start, end: SHIFTS[3].end },
-        thuNight: { start: DAY_SHIFT_OVERRIDES[4][0].start, end: DAY_SHIFT_OVERRIDES[4][0].end },
-        friMorning: { start: DAY_SHIFT_OVERRIDES[5][0].start, end: DAY_SHIFT_OVERRIDES[5][0].end },
-        friNight: { start: DAY_SHIFT_OVERRIDES[5][1].start, end: DAY_SHIFT_OVERRIDES[5][1].end },
-        satMorning: { start: DAY_SHIFT_OVERRIDES[6][0].start, end: DAY_SHIFT_OVERRIDES[6][0].end },
-        satNight: { start: DAY_SHIFT_OVERRIDES[6][1].start, end: DAY_SHIFT_OVERRIDES[6][1].end },
-        // Legacy — mirror Saturday for pre-2026-11-25 clients.
-        weMorning: { start: WEEKEND_SHIFTS[0].start, end: WEEKEND_SHIFTS[0].end },
-        weNight: { start: WEEKEND_SHIFTS[1].start, end: WEEKEND_SHIFTS[1].end },
-      };
-      const { error } = await sb
-        .from("businesses")
-        .update({ shift_hours: shiftHours })
-        .eq("id", S.profile.business_id);
-      if (error) {
-        toast("שמירה נכשלה — " + friendlyError(error), "err");
-        return;
-      }
-      S.business.shift_hours = shiftHours;
-      const cfgErr = await persistShiftHours(sb);
-      if (cfgErr) {
-        toast("שמירה נכשלה — " + friendlyError(cfgErr), "err");
-        return;
-      }
-      if (typeof logAction === "function") logAction("shift_hours_updated", shiftHours);
-      toast("שעות עודכנו ✓");
-      render();
-    })
-  );
-  wrap.appendChild(shiftCard);
-
-  // Weekend + Thursday-night shift hours.
-  //
-  // The schedule view reads these hours from DAY_SHIFT_OVERRIDES at render time
-  // (per-day: Thu=4, Fri=5, Sat=6). loadAll() in data.js populates those entries
-  // from the business row's shift_hours JSON keys:
-  //   thuNight, friMorning, friNight, satMorning, satNight
-  // Legacy weMorning / weNight still apply to Saturday for back-compat; the
-  // new per-day keys here override them.
-  const weCard = div("card", [
-    e("div", { class: "card-title" }, "🕐 שעות חמישי לילה · שישי · שבת"),
-  ]);
-  weCard.appendChild(
-    e(
-      "div",
-      { style: "font-size:12px;color:var(--c-muted);margin-bottom:12px" },
-      "חמישי יש רק משמרת לילה מיוחדת. בשישי+שבת יש רק 2 משמרות: בוקר ולילה."
-    )
-  );
-
-  // Seed the local form state once from the current in-memory DAY_SHIFT_OVERRIDES
-  // (which loadAll already populated from DB).
-  const seed = (k, v) => {
-    if (sd[k] == null) sd[k] = v;
-  };
-  seed("thuNightStart", DAY_SHIFT_OVERRIDES[4][0].start);
-  seed("thuNightEnd", DAY_SHIFT_OVERRIDES[4][0].end);
-  seed("friMorningStart", DAY_SHIFT_OVERRIDES[5][0].start);
-  seed("friMorningEnd", DAY_SHIFT_OVERRIDES[5][0].end);
-  seed("friNightStart", DAY_SHIFT_OVERRIDES[5][1].start);
-  seed("friNightEnd", DAY_SHIFT_OVERRIDES[5][1].end);
-  seed("satMorningStart", DAY_SHIFT_OVERRIDES[6][0].start);
-  seed("satMorningEnd", DAY_SHIFT_OVERRIDES[6][0].end);
-  seed("satNightStart", DAY_SHIFT_OVERRIDES[6][1].start);
-  seed("satNightEnd", DAY_SHIFT_OVERRIDES[6][1].end);
-
-  // Helper: renders a single "label · from · to" row and wires its inputs to `sd`.
-  function timeRow(label, color, startKey, endKey) {
-    return e(
-      "div",
-      {
-        style:
-          "display:flex;align-items:center;gap:8px;margin-bottom:8px;background:var(--c-bg);border-radius:10px;padding:8px 12px;border:1px solid " +
-          color +
-          "33",
-      },
-      [
-        e(
-          "div",
-          { style: "font-weight:700;font-size:12px;color:" + color + ";min-width:85px" },
-          label
-        ),
-        e("div", { style: "flex:1;min-width:0;display:flex;flex-direction:column;gap:2px" }, [
-          e("div", { style: "font-size:10px;color:var(--c-muted);text-align:center" }, "מ־"),
-          e("input", {
-            type: "time",
-            value: sd[startKey],
-            class: "fi",
-            style: "padding:8px 10px;font-size:14px;text-align:center",
-            onchange: (ev) => {
-              sd[startKey] = ev.target.value;
-            },
-          }),
-        ]),
-        e("div", { style: "flex:1;min-width:0;display:flex;flex-direction:column;gap:2px" }, [
-          e("div", { style: "font-size:10px;color:var(--c-muted);text-align:center" }, "עד"),
-          e("input", {
-            type: "time",
-            value: sd[endKey],
-            class: "fi",
-            style: "padding:8px 10px;font-size:14px;text-align:center",
-            onchange: (ev) => {
-              sd[endKey] = ev.target.value;
-            },
-          }),
-        ]),
-      ]
-    );
-  }
-
-  weCard.appendChild(timeRow("חמישי לילה", "#6366F1", "thuNightStart", "thuNightEnd"));
-  weCard.appendChild(timeRow("שישי בוקר", "#F59E0B", "friMorningStart", "friMorningEnd"));
-  weCard.appendChild(timeRow("שישי לילה", "#6366F1", "friNightStart", "friNightEnd"));
-  weCard.appendChild(timeRow("שבת בוקר", "#F59E0B", "satMorningStart", "satMorningEnd"));
-  weCard.appendChild(timeRow("שבת לילה", "#6366F1", "satNightStart", "satNightEnd"));
-
-  weCard.appendChild(
-    btn("btn-add", "שמור שעות סופ״ש", async () => {
-      // Apply to the live DAY_SHIFT_OVERRIDES so the UI reflects the change
-      // immediately, without waiting for a reload.
-      if (sd.thuNightStart && sd.thuNightEnd) {
-        DAY_SHIFT_OVERRIDES[4][0].start = sd.thuNightStart;
-        DAY_SHIFT_OVERRIDES[4][0].end = sd.thuNightEnd;
-      }
-      if (sd.friMorningStart && sd.friMorningEnd) {
-        DAY_SHIFT_OVERRIDES[5][0].start = sd.friMorningStart;
-        DAY_SHIFT_OVERRIDES[5][0].end = sd.friMorningEnd;
-      }
-      if (sd.friNightStart && sd.friNightEnd) {
-        DAY_SHIFT_OVERRIDES[5][1].start = sd.friNightStart;
-        DAY_SHIFT_OVERRIDES[5][1].end = sd.friNightEnd;
-      }
-      if (sd.satMorningStart && sd.satMorningEnd) {
-        DAY_SHIFT_OVERRIDES[6][0].start = sd.satMorningStart;
-        DAY_SHIFT_OVERRIDES[6][0].end = sd.satMorningEnd;
-        // Keep the WEEKEND_SHIFTS alias fresh (it IS DAY_SHIFT_OVERRIDES[6], but
-        // some consumers also read sd.weMorning* — mirror for safety).
-      }
-      if (sd.satNightStart && sd.satNightEnd) {
-        DAY_SHIFT_OVERRIDES[6][1].start = sd.satNightStart;
-        DAY_SHIFT_OVERRIDES[6][1].end = sd.satNightEnd;
-      }
-
-      // Persist all shift hours together. The per-day keys are the new source
-      // of truth; legacy weMorning / weNight are mirrored from Saturday so an
-      // older build loading this row still sees sensible values.
-      const shiftHours = {
-        morning: { start: SHIFTS[0].start, end: SHIFTS[0].end },
-        morning2: { start: SHIFTS[1].start, end: SHIFTS[1].end },
-        afternoon: { start: SHIFTS[2].start, end: SHIFTS[2].end },
-        night: { start: SHIFTS[3].start, end: SHIFTS[3].end },
-        thuNight: { start: DAY_SHIFT_OVERRIDES[4][0].start, end: DAY_SHIFT_OVERRIDES[4][0].end },
-        friMorning: { start: DAY_SHIFT_OVERRIDES[5][0].start, end: DAY_SHIFT_OVERRIDES[5][0].end },
-        friNight: { start: DAY_SHIFT_OVERRIDES[5][1].start, end: DAY_SHIFT_OVERRIDES[5][1].end },
-        satMorning: { start: DAY_SHIFT_OVERRIDES[6][0].start, end: DAY_SHIFT_OVERRIDES[6][0].end },
-        satNight: { start: DAY_SHIFT_OVERRIDES[6][1].start, end: DAY_SHIFT_OVERRIDES[6][1].end },
-        // Legacy — always mirror Saturday so pre-2026-11-25 clients keep working.
-        weMorning: { start: WEEKEND_SHIFTS[0].start, end: WEEKEND_SHIFTS[0].end },
-        weNight: { start: WEEKEND_SHIFTS[1].start, end: WEEKEND_SHIFTS[1].end },
-      };
-      const { error } = await sb
-        .from("businesses")
-        .update({ shift_hours: shiftHours })
-        .eq("id", S.profile.business_id);
-      if (error) {
-        toast("שמירה נכשלה — " + friendlyError(error), "err");
-        return;
-      }
-      S.business.shift_hours = shiftHours;
-      const cfgErr = await persistShiftHours(sb);
-      if (cfgErr) {
-        toast("שמירה נכשלה — " + friendlyError(cfgErr), "err");
-        return;
-      }
-      if (typeof logAction === "function") logAction("shift_hours_updated", shiftHours);
-      toast("שעות סופ״ש עודכנו ✓");
-      render();
-    })
-  );
-  wrap.appendChild(weCard);
-
-  // Shift targets (how many employees per shift)
-  const targetsCard = div("card", [e("div", { class: "card-title" }, "👥 כמות עובדים למשמרת")]);
-  targetsCard.appendChild(
-    e(
-      "div",
-      { style: "font-size:12px;color:var(--c-muted);margin-bottom:12px" },
-      "כמה עובדים לשבץ בכל משמרת בשיבוץ האוטומטי"
-    )
-  );
-  if (!sd.targets)
-    sd.targets = S.business?.shift_targets || { morning: 2, morning2: 1, afternoon: 1, night: 1 };
-  const targetShifts = [
-    { id: "morning", label: "בוקר", color: "#F59E0B" },
-    { id: "morning2", label: "בוקר ב׳", color: "#F97316" },
-    { id: "afternoon", label: "צהריים", color: "#10B981" },
-    { id: "night", label: "לילה", color: "#6366F1" },
-  ];
-  targetShifts.forEach((sh) => {
-    targetsCard.appendChild(
-      e(
-        "div",
-        {
-          style:
-            "display:flex;align-items:center;gap:8px;margin-bottom:6px;background:var(--c-bg);border-radius:10px;padding:8px 12px;border:1px solid " +
-            sh.color +
-            "33",
-        },
-        [
-          e(
-            "div",
-            { style: "font-weight:700;font-size:12px;color:" + sh.color + ";min-width:65px" },
-            sh.label
-          ),
-          e("input", {
-            type: "number",
-            min: 0,
-            max: 10,
-            value: sd.targets[sh.id] || 0,
-            class: "fi",
-            style: "width:60px;text-align:center;padding:8px 10px;font-size:14px",
-            oninput: (ev) => {
-              sd.targets[sh.id] = parseInt(ev.target.value) || 0;
-            },
-          }),
-          e("span", { style: "font-size:12px;color:var(--c-muted)" }, "עובדים"),
-        ]
-      )
-    );
-  });
-  targetsCard.appendChild(
-    btn(
-      "btn-add",
-      "שמור כמויות",
-      async () => {
-        await sb
-          .from("businesses")
-          .update({ shift_targets: sd.targets })
-          .eq("id", S.profile.business_id);
-        S.business.shift_targets = sd.targets;
-        const tErr = await persistTargets(sb, { weekday: sd.targets });
-        if (tErr) return toast("שמירה נכשלה — " + friendlyError(tErr), "err");
-        toast("כמויות עודכנו ✓");
-        render();
-      },
-      { style: "width:100%;margin-top:8px" }
-    )
-  );
-  wrap.appendChild(targetsCard);
-
-  // Weekend shift targets
-  const weTargetsCard = div("card", [
-    e("div", { class: "card-title" }, "👥 כמות עובדים — שישי שבת"),
-  ]);
-  weTargetsCard.appendChild(
-    e(
-      "div",
-      { style: "font-size:12px;color:var(--c-muted);margin-bottom:12px" },
-      "בסופ״ש יש רק בוקר ולילה"
-    )
-  );
-  if (!sd.weTargets) sd.weTargets = S.business?.weekend_targets || { morning: 2, night: 1 };
-  const weTargetShifts = [
-    { id: "morning", label: "בוקר", color: "#F59E0B" },
-    { id: "night", label: "לילה", color: "#6366F1" },
-  ];
-  weTargetShifts.forEach((sh) => {
-    weTargetsCard.appendChild(
-      e(
-        "div",
-        {
-          style:
-            "display:flex;align-items:center;gap:8px;margin-bottom:6px;background:var(--c-bg);border-radius:10px;padding:8px 12px;border:1px solid " +
-            sh.color +
-            "33",
-        },
-        [
-          e(
-            "div",
-            { style: "font-weight:700;font-size:12px;color:" + sh.color + ";min-width:65px" },
-            sh.label
-          ),
-          e("input", {
-            type: "number",
-            min: 0,
-            max: 10,
-            value: sd.weTargets[sh.id] || 0,
-            class: "fi",
-            style: "width:60px;text-align:center;padding:8px 10px;font-size:14px",
-            oninput: (ev) => {
-              sd.weTargets[sh.id] = parseInt(ev.target.value) || 0;
-            },
-          }),
-          e("span", { style: "font-size:12px;color:var(--c-muted)" }, "עובדים"),
-        ]
-      )
-    );
-  });
-  weTargetsCard.appendChild(
-    btn(
-      "btn-add",
-      "שמור כמויות סופ״ש",
-      async () => {
-        await sb
-          .from("businesses")
-          .update({ weekend_targets: sd.weTargets })
-          .eq("id", S.profile.business_id);
-        S.business.weekend_targets = sd.weTargets;
-        const wErr = await persistTargets(sb, { weekend: sd.weTargets });
-        if (wErr) return toast("שמירה נכשלה — " + friendlyError(wErr), "err");
-        toast("כמויות סופ״ש עודכנו ✓");
-        render();
-      },
-      { style: "width:100%;margin-top:8px" }
-    )
-  );
-  wrap.appendChild(weTargetsCard);
 
   // Deadline
   const dlCard = div("card", [e("div", { class: "card-title" }, "⏰ דדליין להגשת חסימות")]);
@@ -1188,10 +687,7 @@ export function viewSettings() {
       "🌅 משמרות בוקר"
     )
   );
-  [
-    { id: "morning", label: "בוקר", color: "#F59E0B" },
-    { id: "morning2", label: "בוקר ב׳", color: "#F97316" },
-  ].forEach((sh) => {
+  SHIFTS.filter((sh) => idsOfKind("morning").includes(sh.id)).forEach((sh) => {
     if (!S.qualifications.shifts[sh.id]) S.qualifications.shifts[sh.id] = 21;
     const curVal = S.qualifications.shifts[sh.id];
     qualCard.appendChild(
@@ -2798,7 +2294,7 @@ export function viewManagerBlocks() {
           const [di, sid] = key.split("|");
           if (sid !== shiftId) return;
           const dt = new Date(targetDates[parseInt(di)] + "T00:00:00");
-          const dayIsWE = dt.getDay() === 5 || dt.getDay() === 6;
+          const dayIsWE = isWeekendDow(dt.getDay());
           if (dayIsWE === isWE) count++;
         });
         return count;
@@ -2968,64 +2464,78 @@ export function viewManagerBlocks() {
         )
       );
       quotaCard2.appendChild(
-        e("div", { style: "display:grid;grid-template-columns:1fr 1fr;gap:8px" }, [
-          e("div", { style: "background:var(--c-bg);border-radius:8px;padding:8px" }, [
-            e(
-              "div",
-              { style: "font-size:11px;color:#3B82F6;font-weight:700;margin-bottom:6px" },
-              "ראשון — חמישי"
-            ),
-            ...BLOCK_SHIFTS.map((sh) => {
-              const lim = blockLimits.weekday?.[sh.id] ?? 3;
-              const used = getMgrBlockCount(sh.id, false);
-              return e(
+        e(
+          "div",
+          {
+            style:
+              "display:grid;grid-template-columns:" +
+              (blockOptionsFor(true).length ? "1fr 1fr" : "1fr") +
+              ";gap:8px",
+          },
+          [
+            e("div", { style: "background:var(--c-bg);border-radius:8px;padding:8px" }, [
+              e(
                 "div",
-                {
-                  style: "display:flex;justify-content:space-between;font-size:11px;padding:2px 0",
-                },
-                [
-                  e("span", { style: "color:" + sh.color }, sh.label),
+                { style: "font-size:11px;color:#3B82F6;font-weight:700;margin-bottom:6px" },
+                dayGroupLabel(false)
+              ),
+              ...blockOptionsFor(false).map((sh) => {
+                const lim = blockLimits.weekday?.[sh.id] ?? 3;
+                const used = getMgrBlockCount(sh.id, false);
+                return e(
+                  "div",
+                  {
+                    style:
+                      "display:flex;justify-content:space-between;font-size:11px;padding:2px 0",
+                  },
+                  [
+                    e("span", { style: "color:" + sh.color }, sh.label),
+                    e(
+                      "span",
+                      {
+                        style:
+                          "font-weight:700;color:" + (used >= lim ? "#EF4444" : "var(--c-text2)"),
+                      },
+                      used + "/" + lim
+                    ),
+                  ]
+                );
+              }),
+            ]),
+            !blockOptionsFor(true).length
+              ? null
+              : e("div", { style: "background:var(--c-bg);border-radius:8px;padding:8px" }, [
                   e(
-                    "span",
-                    {
-                      style:
-                        "font-weight:700;color:" + (used >= lim ? "#EF4444" : "var(--c-text2)"),
-                    },
-                    used + "/" + lim
+                    "div",
+                    { style: "font-size:11px;color:#A855F7;font-weight:700;margin-bottom:6px" },
+                    dayGroupLabel(true)
                   ),
-                ]
-              );
-            }),
-          ]),
-          e("div", { style: "background:var(--c-bg);border-radius:8px;padding:8px" }, [
-            e(
-              "div",
-              { style: "font-size:11px;color:#A855F7;font-weight:700;margin-bottom:6px" },
-              "שישי — שבת"
-            ),
-            ...SHIFTS.filter((sh) => sh.id !== "afternoon" && sh.id !== "morning2").map((sh) => {
-              const lim = blockLimits.weekend?.[sh.id] ?? 1;
-              const used = getMgrBlockCount(sh.id, true);
-              return e(
-                "div",
-                {
-                  style: "display:flex;justify-content:space-between;font-size:11px;padding:2px 0",
-                },
-                [
-                  e("span", { style: "color:" + sh.color }, sh.label),
-                  e(
-                    "span",
-                    {
-                      style:
-                        "font-weight:700;color:" + (used >= lim ? "#EF4444" : "var(--c-text2)"),
-                    },
-                    used + "/" + lim
-                  ),
-                ]
-              );
-            }),
-          ]),
-        ])
+                  ...blockOptionsFor(true).map((sh) => {
+                    const lim = blockLimits.weekend?.[sh.id] ?? 1;
+                    const used = getMgrBlockCount(sh.id, true);
+                    return e(
+                      "div",
+                      {
+                        style:
+                          "display:flex;justify-content:space-between;font-size:11px;padding:2px 0",
+                      },
+                      [
+                        e("span", { style: "color:" + sh.color }, sh.label),
+                        e(
+                          "span",
+                          {
+                            style:
+                              "font-weight:700;color:" +
+                              (used >= lim ? "#EF4444" : "var(--c-text2)"),
+                          },
+                          used + "/" + lim
+                        ),
+                      ]
+                    );
+                  }),
+                ]),
+          ]
+        )
       );
       card.appendChild(quotaCard2);
 
@@ -3076,7 +2586,9 @@ export function viewManagerBlocks() {
       targetDates.forEach((date, di) => {
         const dt = new Date(date + "T00:00:00");
         const dayName = DAYS[dt.getDay()];
-        const isWeekend = dt.getDay() === 5 || dt.getDay() === 6;
+        const isWeekend = isWeekendDow(dt.getDay());
+        const dayOpts = blockOptionsForDow(dt.getDay());
+        if (!isWorkDow(dt.getDay()) || !dayOpts.length) return;
         const dayCard = e("div", {
           style:
             "background:var(--c-bg);border:1px solid var(--c-line);border-radius:12px;padding:12px;margin-bottom:10px",
@@ -3101,10 +2613,10 @@ export function viewManagerBlocks() {
         const shiftsRow = e("div", {
           style:
             "display:grid;grid-template-columns:" +
-            (isWeekend ? "1fr 1fr" : "1fr 1fr 1fr") +
+            (dayOpts.length === 2 ? "1fr 1fr" : "1fr 1fr 1fr") +
             ";gap:6px",
         });
-        (isWeekend ? WEEKEND_SHIFTS : BLOCK_SHIFTS).forEach((sh) => {
+        dayOpts.forEach((sh) => {
           const key = di + "|" + sh.id;
           const picked = !!S.availDraft[key];
           const shiftLimit = isWeekend
@@ -3687,40 +3199,34 @@ export function viewAnalytics() {
               "display:flex;gap:4px;height:10px;background:var(--c-surface);border-radius:5px;overflow:hidden;margin-bottom:6px",
           },
           [
-            row.morning > 0
-              ? e("div", {
-                  style: `background:#F59E0B;width:${(row.morning / total) * 100}%`,
-                  title: "בוקר " + row.morning,
-                })
-              : null,
-            row.morning2 > 0
-              ? e("div", {
-                  style: `background:#FB923C;width:${(row.morning2 / total) * 100}%`,
-                  title: "בוקר ב׳ " + row.morning2,
-                })
-              : null,
-            row.afternoon > 0
-              ? e("div", {
-                  style: `background:#10B981;width:${(row.afternoon / total) * 100}%`,
-                  title: "צהריים " + row.afternoon,
-                })
-              : null,
-            row.night > 0
-              ? e("div", {
-                  style: `background:#6366F1;width:${(row.night / total) * 100}%`,
-                  title: "לילה " + row.night,
-                })
-              : null,
+            ...SHIFTS.map((sh) =>
+              row[sh.id] > 0
+                ? e("div", {
+                    style: `background:${sh.color};width:${(row[sh.id] / total) * 100}%`,
+                    title: sh.label + " " + row[sh.id],
+                  })
+                : null
+            ),
           ].filter(Boolean)
         ),
         e(
           "div",
           { style: "display:flex;flex-wrap:wrap;gap:8px;font-size:11px;color:var(--c-text2)" },
           [
-            row.morning > 0 ? e("span", {}, `🌅 ${row.morning}`) : null,
-            row.morning2 > 0 ? e("span", {}, `☀️ ${row.morning2}`) : null,
-            row.afternoon > 0 ? e("span", {}, `🌇 ${row.afternoon}`) : null,
-            row.night > 0 ? e("span", {}, `🌙 ${row.night}`) : null,
+            ...SHIFTS.map((sh) => {
+              if (!(row[sh.id] > 0)) return null;
+              const k = kindOf(sh.id);
+              const em = isExtraShift(sh.id)
+                ? "☀️"
+                : k === "night"
+                  ? "🌙"
+                  : k === "evening"
+                    ? "🌇"
+                    : k === "morning"
+                      ? "🌅"
+                      : "🕐";
+              return e("span", {}, `${em} ${row[sh.id]}`);
+            }),
             row.weekend > 0
               ? e("span", { style: "color:#A855F7;font-weight:700" }, `🎌 ${row.weekend} סופ״ש`)
               : null,
@@ -3794,7 +3300,7 @@ export function viewAnalytics() {
   }
 
   // Night balance — who worked the most/least nights
-  const nightRows = [...data.rows].filter((r) => r.night > 0).sort((a, b) => b.night - a.night);
+  const nightRows = [...data.rows].filter((r) => r.nights > 0).sort((a, b) => b.nights - a.nights);
   if (nightRows.length > 0) {
     const nightCard = div("card", [
       e(
@@ -3822,7 +3328,7 @@ export function viewAnalytics() {
             e(
               "div",
               { style: "font-weight:800;font-size:14px;color:#6366F1" },
-              String(row.night) + " לילות"
+              String(row.nights) + " לילות"
             ),
           ]
         )
@@ -3837,7 +3343,7 @@ export function viewAnalytics() {
       ? sortedByTotal[0].total - sortedByTotal[sortedByTotal.length - 1].total
       : 0;
   const nightSpread =
-    nightRows.length > 0 ? nightRows[0].night - (nightRows[nightRows.length - 1]?.night || 0) : 0;
+    nightRows.length > 0 ? nightRows[0].nights - (nightRows[nightRows.length - 1]?.nights || 0) : 0;
   const weekendSpread =
     weekendRows.length > 0
       ? weekendRows[0].weekend - (weekendRows[weekendRows.length - 1]?.weekend || 0)
@@ -3959,18 +3465,17 @@ export async function loadAnalyticsData(months) {
       perEmp[a.employee_id] = {
         empId: a.employee_id,
         total: 0,
-        morning: 0,
-        morning2: 0,
-        afternoon: 0,
-        night: 0,
         weekend: 0,
+        nights: 0,
       };
     }
     const row = perEmp[a.employee_id];
     row.total++;
-    if (row[a.shift] !== undefined) row[a.shift]++;
+    if (a.shift && !["empId", "total", "weekend", "nights"].includes(a.shift))
+      row[a.shift] = (row[a.shift] || 0) + 1;
     const dow = new Date(a.date + "T00:00:00").getDay();
-    if (dow === 5 || dow === 6) row.weekend++;
+    if (isWeekendDow(dow)) row.weekend++;
+    if (kindOf(a.shift) === "night") row.nights++;
   });
 
   return { rows: Object.values(perEmp) };
@@ -3996,10 +3501,7 @@ export function viewQualifications() {
   systems.forEach((sys) => {
     if (!quals.systems[sys]) quals.systems[sys] = 30;
   });
-  const trackedShifts = [
-    { id: "morning", label: "בוקר", color: "#F59E0B" },
-    { id: "morning2", label: "בוקר ב׳", color: "#F97316" },
-  ];
+  const trackedShifts = SHIFTS.filter((sh) => idsOfKind("morning").includes(sh.id));
 
   // Check if any qualifications are configured
   const hasSystemQuals = Object.keys(quals.systems || {}).length > 0;
@@ -4324,4 +3826,529 @@ export function viewQualifications() {
   });
 
   return wrap;
+}
+
+// SOC-era shift cards (config_version 1): fixed 4 shifts, Thu/Fri/Sat hours,
+// weekday + weekend headcounts.
+function appendLegacyShiftCards(wrap) {
+  if (!S.settingsData)
+    S.settingsData = {
+      morningStart: SHIFTS[0].start,
+      morningEnd: SHIFTS[0].end,
+      morning2Start: SHIFTS[1].start,
+      morning2End: SHIFTS[1].end,
+      afternoonStart: SHIFTS[2].start,
+      afternoonEnd: SHIFTS[2].end,
+      nightStart: SHIFTS[3].start,
+      nightEnd: SHIFTS[3].end,
+      emailNotify: true,
+    };
+  const sd = S.settingsData;
+
+  // Shift hours settings
+  const shiftCard = div("card", [e("div", { class: "card-title" }, "🕐 שעות משמרות")]);
+  // Which shift types are relevant for THIS business — self-service (any admin), not just the platform super admin.
+  const SHIFT_TYPE_LABELS = {
+    morning: "בוקר",
+    morning2: "בוקר ב׳",
+    afternoon: "צהריים",
+    night: "לילה",
+  };
+  const weekdaySelSet = new Set(
+    S.business?.shift_config?.weekday_shifts || ["morning", "morning2", "afternoon", "night"]
+  );
+  const weekendSelSet = new Set(S.business?.shift_config?.weekend_shifts || ["morning", "night"]);
+  const shiftTypesCard = div("card", [
+    e("div", { class: "card-title" }, "🎛️ אילו משמרות רלוונטיות לעסק שלכם"),
+  ]);
+  shiftTypesCard.appendChild(
+    e(
+      "div",
+      { style: "font-size:12px;color:var(--c-text2);margin-bottom:12px" },
+      "לא כל עסק צריך את כל סוגי המשמרות (למשל: אין משמרת לילה), ובסופ״ש לפעמים רלוונטיות פחות משמרות מאשר בימי חול."
+    )
+  );
+
+  shiftTypesCard.appendChild(
+    e("div", { style: "font-size:11px;color:var(--c-muted);margin-bottom:6px" }, "ימי חול (א׳-ה׳)")
+  );
+  const wdTypesWrap = e("div", { style: "display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px" });
+  Object.keys(SHIFT_TYPE_LABELS).forEach((key) => {
+    const isOn = weekdaySelSet.has(key);
+    wdTypesWrap.appendChild(
+      e(
+        "label",
+        {
+          style: `display:flex;align-items:center;gap:6px;background:var(--c-bg);border:1px solid ${isOn ? "#3B82F6aa" : "var(--c-line)"};border-radius:10px;padding:8px 12px;cursor:pointer`,
+        },
+        [
+          e("input", {
+            type: "checkbox",
+            checked: isOn ? "checked" : null,
+            onchange: (ev) => {
+              if (ev.target.checked) weekdaySelSet.add(key);
+              else weekdaySelSet.delete(key);
+            },
+          }),
+          e("span", { style: "font-size:13px;color:var(--c-text)" }, SHIFT_TYPE_LABELS[key]),
+        ]
+      )
+    );
+  });
+  shiftTypesCard.appendChild(wdTypesWrap);
+
+  shiftTypesCard.appendChild(
+    e("div", { style: "font-size:11px;color:var(--c-muted);margin-bottom:6px" }, "שישי-שבת")
+  );
+  const weTypesWrap = e("div", { style: "display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px" });
+  Object.keys(SHIFT_TYPE_LABELS).forEach((key) => {
+    const isOn = weekendSelSet.has(key);
+    weTypesWrap.appendChild(
+      e(
+        "label",
+        {
+          style: `display:flex;align-items:center;gap:6px;background:var(--c-bg);border:1px solid ${isOn ? "#F59E0Baa" : "var(--c-line)"};border-radius:10px;padding:8px 12px;cursor:pointer`,
+        },
+        [
+          e("input", {
+            type: "checkbox",
+            checked: isOn ? "checked" : null,
+            onchange: (ev) => {
+              if (ev.target.checked) weekendSelSet.add(key);
+              else weekendSelSet.delete(key);
+            },
+          }),
+          e("span", { style: "font-size:13px;color:var(--c-text)" }, SHIFT_TYPE_LABELS[key]),
+        ]
+      )
+    );
+  });
+  shiftTypesCard.appendChild(weTypesWrap);
+
+  shiftTypesCard.appendChild(
+    btn(
+      "btn-add",
+      "💾 שמור אילו משמרות רלוונטיות",
+      async () => {
+        if (weekdaySelSet.size === 0) {
+          toast("בחר לפחות סוג משמרת אחד לימי חול", "err");
+          return;
+        }
+        const shiftConfig = {
+          weekday_shifts: Array.from(weekdaySelSet),
+          weekend_shifts: Array.from(weekendSelSet),
+        };
+        const { error } = await sb
+          .from("businesses")
+          .update({ shift_config: shiftConfig })
+          .eq("id", S.profile.business_id);
+        if (error) {
+          toast("שמירה נכשלה — " + friendlyError(error), "err");
+          return;
+        }
+        S.business.shift_config = shiftConfig;
+        toast("✓ נשמר — ייכנס לתוקף בכניסה הבאה למערכת");
+        render();
+      },
+      { style: "width:100%" }
+    )
+  );
+  wrap.appendChild(shiftTypesCard);
+
+  const shiftDefs = [
+    { id: "morning", label: "בוקר", sk: "morning" },
+    { id: "morning2", label: "בוקר ב׳", sk: "morning2" },
+    { id: "afternoon", label: "צהריים", sk: "afternoon" },
+    { id: "night", label: "לילה", sk: "night" },
+  ];
+  shiftDefs.forEach((sh) => {
+    const shColor = SHIFT_BY_ID[sh.id]?.color || "#94A3B8";
+    shiftCard.appendChild(
+      e(
+        "div",
+        {
+          style:
+            "display:flex;align-items:center;gap:8px;margin-bottom:8px;background:var(--c-bg);border-radius:10px;padding:8px 12px;border:1px solid " +
+            shColor +
+            "33",
+        },
+        [
+          e(
+            "div",
+            { style: "font-weight:700;font-size:12px;color:" + shColor + ";min-width:55px" },
+            sh.label
+          ),
+          // Explicit visual layout: START field on the right (with "מ-" label), END on the left (with "עד" label)
+          e("div", { style: "flex:1;min-width:0;display:flex;flex-direction:column;gap:2px" }, [
+            e("div", { style: "font-size:10px;color:var(--c-muted);text-align:center" }, "מ־"),
+            e("input", {
+              type: "time",
+              value: sd[sh.sk + "Start"] || SHIFT_BY_ID[sh.id]?.start || "07:00",
+              class: "fi",
+              style: "padding:8px 10px;font-size:14px;text-align:center",
+              onchange: (ev) => {
+                sd[sh.sk + "Start"] = ev.target.value;
+              },
+            }),
+          ]),
+          e("div", { style: "flex:1;min-width:0;display:flex;flex-direction:column;gap:2px" }, [
+            e("div", { style: "font-size:10px;color:var(--c-muted);text-align:center" }, "עד"),
+            e("input", {
+              type: "time",
+              value: sd[sh.sk + "End"] || SHIFT_BY_ID[sh.id]?.end || "15:00",
+              class: "fi",
+              style: "padding:8px 10px;font-size:14px;text-align:center",
+              onchange: (ev) => {
+                sd[sh.sk + "End"] = ev.target.value;
+              },
+            }),
+          ]),
+        ]
+      )
+    );
+  });
+  shiftCard.appendChild(
+    btn("btn-add", "שמור שעות", async () => {
+      // Update in-memory SHIFTS arrays (correct indices: 0=morning, 1=morning2, 2=afternoon, 3=night)
+      if (sd.morningStart && sd.morningEnd) {
+        SHIFTS[0].start = sd.morningStart;
+        SHIFTS[0].end = sd.morningEnd;
+      }
+      if (sd.morning2Start && sd.morning2End) {
+        SHIFTS[1].start = sd.morning2Start;
+        SHIFTS[1].end = sd.morning2End;
+      }
+      if (sd.afternoonStart && sd.afternoonEnd) {
+        SHIFTS[2].start = sd.afternoonStart;
+        SHIFTS[2].end = sd.afternoonEnd;
+      }
+      if (sd.nightStart && sd.nightEnd) {
+        SHIFTS[3].start = sd.nightStart;
+        SHIFTS[3].end = sd.nightEnd;
+      }
+      // Persist to DB so it survives refresh + other managers see it.
+      // Include the per-day weekend / Thu-night keys read from the live
+      // DAY_SHIFT_OVERRIDES so hitting "שמור שעות" on the weekday card
+      // doesn't wipe the weekend values the other card persists.
+      const shiftHours = {
+        morning: { start: SHIFTS[0].start, end: SHIFTS[0].end },
+        morning2: { start: SHIFTS[1].start, end: SHIFTS[1].end },
+        afternoon: { start: SHIFTS[2].start, end: SHIFTS[2].end },
+        night: { start: SHIFTS[3].start, end: SHIFTS[3].end },
+        thuNight: { start: DAY_SHIFT_OVERRIDES[4][0].start, end: DAY_SHIFT_OVERRIDES[4][0].end },
+        friMorning: { start: DAY_SHIFT_OVERRIDES[5][0].start, end: DAY_SHIFT_OVERRIDES[5][0].end },
+        friNight: { start: DAY_SHIFT_OVERRIDES[5][1].start, end: DAY_SHIFT_OVERRIDES[5][1].end },
+        satMorning: { start: DAY_SHIFT_OVERRIDES[6][0].start, end: DAY_SHIFT_OVERRIDES[6][0].end },
+        satNight: { start: DAY_SHIFT_OVERRIDES[6][1].start, end: DAY_SHIFT_OVERRIDES[6][1].end },
+        // Legacy — mirror Saturday for pre-2026-11-25 clients.
+        weMorning: { start: WEEKEND_SHIFTS[0].start, end: WEEKEND_SHIFTS[0].end },
+        weNight: { start: WEEKEND_SHIFTS[1].start, end: WEEKEND_SHIFTS[1].end },
+      };
+      const { error } = await sb
+        .from("businesses")
+        .update({ shift_hours: shiftHours })
+        .eq("id", S.profile.business_id);
+      if (error) {
+        toast("שמירה נכשלה — " + friendlyError(error), "err");
+        return;
+      }
+      S.business.shift_hours = shiftHours;
+      const cfgErr = await persistShiftHours(sb);
+      if (cfgErr) {
+        toast("שמירה נכשלה — " + friendlyError(cfgErr), "err");
+        return;
+      }
+      if (typeof logAction === "function") logAction("shift_hours_updated", shiftHours);
+      toast("שעות עודכנו ✓");
+      render();
+    })
+  );
+  wrap.appendChild(shiftCard);
+
+  // Weekend + Thursday-night shift hours.
+  //
+  // The schedule view reads these hours from DAY_SHIFT_OVERRIDES at render time
+  // (per-day: Thu=4, Fri=5, Sat=6). loadAll() in data.js populates those entries
+  // from the business row's shift_hours JSON keys:
+  //   thuNight, friMorning, friNight, satMorning, satNight
+  // Legacy weMorning / weNight still apply to Saturday for back-compat; the
+  // new per-day keys here override them.
+  const weCard = div("card", [
+    e("div", { class: "card-title" }, "🕐 שעות חמישי לילה · שישי · שבת"),
+  ]);
+  weCard.appendChild(
+    e(
+      "div",
+      { style: "font-size:12px;color:var(--c-muted);margin-bottom:12px" },
+      "חמישי יש רק משמרת לילה מיוחדת. בשישי+שבת יש רק 2 משמרות: בוקר ולילה."
+    )
+  );
+
+  // Seed the local form state once from the current in-memory DAY_SHIFT_OVERRIDES
+  // (which loadAll already populated from DB).
+  const seed = (k, v) => {
+    if (sd[k] == null) sd[k] = v;
+  };
+  seed("thuNightStart", DAY_SHIFT_OVERRIDES[4][0].start);
+  seed("thuNightEnd", DAY_SHIFT_OVERRIDES[4][0].end);
+  seed("friMorningStart", DAY_SHIFT_OVERRIDES[5][0].start);
+  seed("friMorningEnd", DAY_SHIFT_OVERRIDES[5][0].end);
+  seed("friNightStart", DAY_SHIFT_OVERRIDES[5][1].start);
+  seed("friNightEnd", DAY_SHIFT_OVERRIDES[5][1].end);
+  seed("satMorningStart", DAY_SHIFT_OVERRIDES[6][0].start);
+  seed("satMorningEnd", DAY_SHIFT_OVERRIDES[6][0].end);
+  seed("satNightStart", DAY_SHIFT_OVERRIDES[6][1].start);
+  seed("satNightEnd", DAY_SHIFT_OVERRIDES[6][1].end);
+
+  // Helper: renders a single "label · from · to" row and wires its inputs to `sd`.
+  function timeRow(label, color, startKey, endKey) {
+    return e(
+      "div",
+      {
+        style:
+          "display:flex;align-items:center;gap:8px;margin-bottom:8px;background:var(--c-bg);border-radius:10px;padding:8px 12px;border:1px solid " +
+          color +
+          "33",
+      },
+      [
+        e(
+          "div",
+          { style: "font-weight:700;font-size:12px;color:" + color + ";min-width:85px" },
+          label
+        ),
+        e("div", { style: "flex:1;min-width:0;display:flex;flex-direction:column;gap:2px" }, [
+          e("div", { style: "font-size:10px;color:var(--c-muted);text-align:center" }, "מ־"),
+          e("input", {
+            type: "time",
+            value: sd[startKey],
+            class: "fi",
+            style: "padding:8px 10px;font-size:14px;text-align:center",
+            onchange: (ev) => {
+              sd[startKey] = ev.target.value;
+            },
+          }),
+        ]),
+        e("div", { style: "flex:1;min-width:0;display:flex;flex-direction:column;gap:2px" }, [
+          e("div", { style: "font-size:10px;color:var(--c-muted);text-align:center" }, "עד"),
+          e("input", {
+            type: "time",
+            value: sd[endKey],
+            class: "fi",
+            style: "padding:8px 10px;font-size:14px;text-align:center",
+            onchange: (ev) => {
+              sd[endKey] = ev.target.value;
+            },
+          }),
+        ]),
+      ]
+    );
+  }
+
+  weCard.appendChild(timeRow("חמישי לילה", "#6366F1", "thuNightStart", "thuNightEnd"));
+  weCard.appendChild(timeRow("שישי בוקר", "#F59E0B", "friMorningStart", "friMorningEnd"));
+  weCard.appendChild(timeRow("שישי לילה", "#6366F1", "friNightStart", "friNightEnd"));
+  weCard.appendChild(timeRow("שבת בוקר", "#F59E0B", "satMorningStart", "satMorningEnd"));
+  weCard.appendChild(timeRow("שבת לילה", "#6366F1", "satNightStart", "satNightEnd"));
+
+  weCard.appendChild(
+    btn("btn-add", "שמור שעות סופ״ש", async () => {
+      // Apply to the live DAY_SHIFT_OVERRIDES so the UI reflects the change
+      // immediately, without waiting for a reload.
+      if (sd.thuNightStart && sd.thuNightEnd) {
+        DAY_SHIFT_OVERRIDES[4][0].start = sd.thuNightStart;
+        DAY_SHIFT_OVERRIDES[4][0].end = sd.thuNightEnd;
+      }
+      if (sd.friMorningStart && sd.friMorningEnd) {
+        DAY_SHIFT_OVERRIDES[5][0].start = sd.friMorningStart;
+        DAY_SHIFT_OVERRIDES[5][0].end = sd.friMorningEnd;
+      }
+      if (sd.friNightStart && sd.friNightEnd) {
+        DAY_SHIFT_OVERRIDES[5][1].start = sd.friNightStart;
+        DAY_SHIFT_OVERRIDES[5][1].end = sd.friNightEnd;
+      }
+      if (sd.satMorningStart && sd.satMorningEnd) {
+        DAY_SHIFT_OVERRIDES[6][0].start = sd.satMorningStart;
+        DAY_SHIFT_OVERRIDES[6][0].end = sd.satMorningEnd;
+        // Keep the WEEKEND_SHIFTS alias fresh (it IS DAY_SHIFT_OVERRIDES[6], but
+        // some consumers also read sd.weMorning* — mirror for safety).
+      }
+      if (sd.satNightStart && sd.satNightEnd) {
+        DAY_SHIFT_OVERRIDES[6][1].start = sd.satNightStart;
+        DAY_SHIFT_OVERRIDES[6][1].end = sd.satNightEnd;
+      }
+
+      // Persist all shift hours together. The per-day keys are the new source
+      // of truth; legacy weMorning / weNight are mirrored from Saturday so an
+      // older build loading this row still sees sensible values.
+      const shiftHours = {
+        morning: { start: SHIFTS[0].start, end: SHIFTS[0].end },
+        morning2: { start: SHIFTS[1].start, end: SHIFTS[1].end },
+        afternoon: { start: SHIFTS[2].start, end: SHIFTS[2].end },
+        night: { start: SHIFTS[3].start, end: SHIFTS[3].end },
+        thuNight: { start: DAY_SHIFT_OVERRIDES[4][0].start, end: DAY_SHIFT_OVERRIDES[4][0].end },
+        friMorning: { start: DAY_SHIFT_OVERRIDES[5][0].start, end: DAY_SHIFT_OVERRIDES[5][0].end },
+        friNight: { start: DAY_SHIFT_OVERRIDES[5][1].start, end: DAY_SHIFT_OVERRIDES[5][1].end },
+        satMorning: { start: DAY_SHIFT_OVERRIDES[6][0].start, end: DAY_SHIFT_OVERRIDES[6][0].end },
+        satNight: { start: DAY_SHIFT_OVERRIDES[6][1].start, end: DAY_SHIFT_OVERRIDES[6][1].end },
+        // Legacy — always mirror Saturday so pre-2026-11-25 clients keep working.
+        weMorning: { start: WEEKEND_SHIFTS[0].start, end: WEEKEND_SHIFTS[0].end },
+        weNight: { start: WEEKEND_SHIFTS[1].start, end: WEEKEND_SHIFTS[1].end },
+      };
+      const { error } = await sb
+        .from("businesses")
+        .update({ shift_hours: shiftHours })
+        .eq("id", S.profile.business_id);
+      if (error) {
+        toast("שמירה נכשלה — " + friendlyError(error), "err");
+        return;
+      }
+      S.business.shift_hours = shiftHours;
+      const cfgErr = await persistShiftHours(sb);
+      if (cfgErr) {
+        toast("שמירה נכשלה — " + friendlyError(cfgErr), "err");
+        return;
+      }
+      if (typeof logAction === "function") logAction("shift_hours_updated", shiftHours);
+      toast("שעות סופ״ש עודכנו ✓");
+      render();
+    })
+  );
+  wrap.appendChild(weCard);
+
+  // Shift targets (how many employees per shift)
+  const targetsCard = div("card", [e("div", { class: "card-title" }, "👥 כמות עובדים למשמרת")]);
+  targetsCard.appendChild(
+    e(
+      "div",
+      { style: "font-size:12px;color:var(--c-muted);margin-bottom:12px" },
+      "כמה עובדים לשבץ בכל משמרת בשיבוץ האוטומטי"
+    )
+  );
+  if (!sd.targets)
+    sd.targets = S.business?.shift_targets || { morning: 2, morning2: 1, afternoon: 1, night: 1 };
+  const targetShifts = [
+    { id: "morning", label: "בוקר", color: "#F59E0B" },
+    { id: "morning2", label: "בוקר ב׳", color: "#F97316" },
+    { id: "afternoon", label: "צהריים", color: "#10B981" },
+    { id: "night", label: "לילה", color: "#6366F1" },
+  ];
+  targetShifts.forEach((sh) => {
+    targetsCard.appendChild(
+      e(
+        "div",
+        {
+          style:
+            "display:flex;align-items:center;gap:8px;margin-bottom:6px;background:var(--c-bg);border-radius:10px;padding:8px 12px;border:1px solid " +
+            sh.color +
+            "33",
+        },
+        [
+          e(
+            "div",
+            { style: "font-weight:700;font-size:12px;color:" + sh.color + ";min-width:65px" },
+            sh.label
+          ),
+          e("input", {
+            type: "number",
+            min: 0,
+            max: 10,
+            value: sd.targets[sh.id] || 0,
+            class: "fi",
+            style: "width:60px;text-align:center;padding:8px 10px;font-size:14px",
+            oninput: (ev) => {
+              sd.targets[sh.id] = parseInt(ev.target.value) || 0;
+            },
+          }),
+          e("span", { style: "font-size:12px;color:var(--c-muted)" }, "עובדים"),
+        ]
+      )
+    );
+  });
+  targetsCard.appendChild(
+    btn(
+      "btn-add",
+      "שמור כמויות",
+      async () => {
+        await sb
+          .from("businesses")
+          .update({ shift_targets: sd.targets })
+          .eq("id", S.profile.business_id);
+        S.business.shift_targets = sd.targets;
+        const tErr = await persistTargets(sb, { weekday: sd.targets });
+        if (tErr) return toast("שמירה נכשלה — " + friendlyError(tErr), "err");
+        toast("כמויות עודכנו ✓");
+        render();
+      },
+      { style: "width:100%;margin-top:8px" }
+    )
+  );
+  wrap.appendChild(targetsCard);
+
+  // Weekend shift targets
+  const weTargetsCard = div("card", [
+    e("div", { class: "card-title" }, "👥 כמות עובדים — שישי שבת"),
+  ]);
+  weTargetsCard.appendChild(
+    e(
+      "div",
+      { style: "font-size:12px;color:var(--c-muted);margin-bottom:12px" },
+      "בסופ״ש יש רק בוקר ולילה"
+    )
+  );
+  if (!sd.weTargets) sd.weTargets = S.business?.weekend_targets || { morning: 2, night: 1 };
+  const weTargetShifts = [
+    { id: "morning", label: "בוקר", color: "#F59E0B" },
+    { id: "night", label: "לילה", color: "#6366F1" },
+  ];
+  weTargetShifts.forEach((sh) => {
+    weTargetsCard.appendChild(
+      e(
+        "div",
+        {
+          style:
+            "display:flex;align-items:center;gap:8px;margin-bottom:6px;background:var(--c-bg);border-radius:10px;padding:8px 12px;border:1px solid " +
+            sh.color +
+            "33",
+        },
+        [
+          e(
+            "div",
+            { style: "font-weight:700;font-size:12px;color:" + sh.color + ";min-width:65px" },
+            sh.label
+          ),
+          e("input", {
+            type: "number",
+            min: 0,
+            max: 10,
+            value: sd.weTargets[sh.id] || 0,
+            class: "fi",
+            style: "width:60px;text-align:center;padding:8px 10px;font-size:14px",
+            oninput: (ev) => {
+              sd.weTargets[sh.id] = parseInt(ev.target.value) || 0;
+            },
+          }),
+          e("span", { style: "font-size:12px;color:var(--c-muted)" }, "עובדים"),
+        ]
+      )
+    );
+  });
+  weTargetsCard.appendChild(
+    btn(
+      "btn-add",
+      "שמור כמויות סופ״ש",
+      async () => {
+        await sb
+          .from("businesses")
+          .update({ weekend_targets: sd.weTargets })
+          .eq("id", S.profile.business_id);
+        S.business.weekend_targets = sd.weTargets;
+        const wErr = await persistTargets(sb, { weekend: sd.weTargets });
+        if (wErr) return toast("שמירה נכשלה — " + friendlyError(wErr), "err");
+        toast("כמויות סופ״ש עודכנו ✓");
+        render();
+      },
+      { style: "width:100%;margin-top:8px" }
+    )
+  );
+  wrap.appendChild(weTargetsCard);
 }

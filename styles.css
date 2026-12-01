@@ -4239,3 +4239,167 @@ svg.ei.lu-triangle-alert {
     transform: rotate(360deg);
   }
 }
+
+/* ── Shift editor (settings, config_version 2) ─────────────────────── */
+.se-sub {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--c-text2);
+  margin: 10px 0 6px;
+}
+.se-hint {
+  font-size: 11px;
+  color: var(--c-muted);
+  margin: 4px 0 6px;
+  line-height: 1.5;
+}
+.se-days {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.se-day {
+  min-width: 38px;
+  height: 34px;
+  border-radius: 9px;
+  border: 1px solid var(--c-line);
+  background: var(--c-surface);
+  color: var(--c-muted);
+  font: inherit;
+  font-weight: 700;
+  font-size: 13px;
+  cursor: pointer;
+}
+.se-day.on {
+  background: rgba(59, 130, 246, 0.16);
+  border-color: #3b82f6;
+  color: var(--c-strong);
+}
+.se-day:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+.se-shift {
+  border: 1px solid var(--c-line);
+  border-inline-start: 4px solid var(--sc, #64748b);
+  border-radius: 12px;
+  background: var(--c-bg);
+  padding: 12px;
+  margin-bottom: 10px;
+}
+.se-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.se-color {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid var(--c-line);
+  border-radius: 8px;
+  background: none;
+  cursor: pointer;
+  flex: none;
+}
+.se-name {
+  flex: 1;
+  min-width: 0;
+  font-weight: 700;
+}
+.se-icon {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid var(--c-line);
+  background: var(--c-surface);
+  color: var(--c-text2);
+  font: inherit;
+  cursor: pointer;
+}
+.se-icon:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+.se-del:hover {
+  border-color: #ef4444;
+  color: #ef4444;
+}
+.se-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 8px;
+}
+@media (max-width: 560px) {
+  .se-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.se-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--c-muted);
+  font-weight: 600;
+}
+.se-field .fi {
+  width: 100%;
+  box-sizing: border-box;
+}
+.se-link {
+  background: none;
+  border: none;
+  color: #3b82f6;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 8px 0 0;
+  cursor: pointer;
+}
+.se-perday {
+  margin-top: 8px;
+  display: grid;
+  gap: 6px;
+}
+.se-perday-h,
+.se-perday-r {
+  display: grid;
+  grid-template-columns: 56px repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  align-items: center;
+  font-size: 12px;
+}
+.se-perday-h {
+  color: var(--c-muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+.se-perday-r > span {
+  font-weight: 700;
+  color: var(--c-text2);
+}
+.se-ghost {
+  background: none;
+  border: 1px dashed var(--c-line2);
+  color: var(--c-text2);
+  border-radius: 10px;
+  padding: 10px 14px;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.se-add {
+  width: 100%;
+  margin: 4px 0 12px;
+}
+.se-actions {
+  display: flex;
+  gap: 8px;
+}
+.se-actions .btn-add {
+  flex: 1;
+}

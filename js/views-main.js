@@ -29,6 +29,16 @@
 // ── HEADER ──
 "use strict";
 
+import {
+  blockOptionsFor,
+  blockOptionsForDow,
+  dayGroupLabel,
+  groupOf,
+  idsForDow,
+  idsInGroup,
+  isWeekendDow,
+  isWorkDow,
+} from "./shift-config.js";
 import { ic } from "./icons.js";
 import { S } from "./state.js";
 import {
@@ -65,12 +75,10 @@ import {
 import { render, silentRefresh } from "./main.js";
 import { handleLogout, logAction, saveScheduleToDB, sendEmail } from "./audit.js";
 import {
-  BLOCK_SHIFTS,
   DAYS,
   DAY_SHIFT_OVERRIDES,
   SHIFTS,
   SHIFT_BY_ID,
-  WEEKEND_SHIFTS,
   ec,
   getHoliday,
   getShiftsForDate,
@@ -867,7 +875,8 @@ export function viewHome() {
 // ── SCHEDULE ──
 export function viewSchedule() {
   const wd = getWeekDates(S.weekOffset);
-  const wdDisplay = wd;
+  // Only the business's work days get a column.
+  const wdDisplay = wd.filter((d) => isWorkDow(new Date(d + "T00:00:00").getDay()));
   const weekStart = wd[0];
   const isPublished = S.publishedWeeks.has(weekStart);
   const isInitial = S.publishedInitial?.has(weekStart);
@@ -1326,9 +1335,8 @@ export function viewSchedule() {
     );
     wdDisplay.forEach((date) => {
       const dayNum = new Date(date + "T00:00:00").getDay();
-      const isWeekendDay = dayNum === 5 || dayNum === 6;
-      // On Fri/Sat skip afternoon
-      if (isWeekendDay && (shift.id === "afternoon" || shift.id === "morning2")) {
+      // Shift doesn't run on this weekday (SOC: no צהריים / בוקר ב׳ on Fri-Sat)
+      if (!idsForDow(dayNum).includes(shift.id)) {
         row.appendChild(
           e("td", { style: "background:rgba(var(--rgb-bg),0.27);cursor:default" }, [
             e(
@@ -1388,7 +1396,7 @@ export function viewSchedule() {
             const targetShiftLabel = shift.label;
 
             // CHECK 1: Block check - did this employee block this shift?
-            const blockShiftId = shift.id === "morning2" ? "morning" : shift.id;
+            const blockShiftId = groupOf(shift.id);
             const empBlocked = S.availSubmissions.some(
               (s) =>
                 s.employee_id === empId &&
@@ -1984,7 +1992,7 @@ export function viewCellEditor(date, shiftId) {
 
     // Also dim employees who blocked this exact shift on this exact date, so at a glance
     // the manager sees who's available vs who chose not to. Kept clickable with a confirm.
-    const blockShiftId = shiftId === "morning2" ? "morning" : shiftId;
+    const blockShiftId = groupOf(shiftId);
     const isBlocked = S.availSubmissions.some(
       (s) =>
         s.employee_id === emp.id &&
@@ -4485,10 +4493,8 @@ export function viewSwaps(forceEmployee, hideTitle) {
       .sort()
       .forEach((date) => {
         const mfDt = new Date(date + "T00:00:00");
-        const mfIsWeekend = mfDt.getDay() === 5 || mfDt.getDay() === 6;
-        SHIFTS.filter(
-          (sh) => !(mfIsWeekend && (sh.id === "afternoon" || sh.id === "morning2"))
-        ).forEach((sh) => {
+        const mfIds = idsForDow(mfDt.getDay());
+        SHIFTS.filter((sh) => mfIds.includes(sh.id)).forEach((sh) => {
           if ((swapSched[date]?.[sh.id] || []).includes(myEmpId)) {
             myFutureShifts.push({ date, shift: sh });
           }
@@ -4709,10 +4715,8 @@ export function viewSwaps(forceEmployee, hideTitle) {
       .sort()
       .forEach((date) => {
         const hoDt = new Date(date + "T00:00:00");
-        const hoIsWeekend = hoDt.getDay() === 5 || hoDt.getDay() === 6;
-        SHIFTS.filter(
-          (sh) => !(hoIsWeekend && (sh.id === "afternoon" || sh.id === "morning2"))
-        ).forEach((sh) => {
+        const hoIds = idsForDow(hoDt.getDay());
+        SHIFTS.filter((sh) => hoIds.includes(sh.id)).forEach((sh) => {
           if ((swapSched[date]?.[sh.id] || []).includes(myEmpId)) {
             myHandoverShifts.push({ date, shift: sh });
           }
@@ -4894,10 +4898,8 @@ export function viewSwaps(forceEmployee, hideTitle) {
       .sort()
       .forEach((date) => {
         const joinDt = new Date(date + "T00:00:00");
-        const joinIsWeekend = joinDt.getDay() === 5 || joinDt.getDay() === 6;
-        SHIFTS.filter(
-          (sh) => !(joinIsWeekend && (sh.id === "afternoon" || sh.id === "morning2"))
-        ).forEach((sh) => {
+        const joinIds = idsForDow(joinDt.getDay());
+        SHIFTS.filter((sh) => joinIds.includes(sh.id)).forEach((sh) => {
           const empIds = S.schedule[date]?.[sh.id] || [];
           if (!empIds.includes(myEmpId)) {
             if (checkShiftConflict(date, sh.id, myEmpId)) return;
@@ -5486,7 +5488,7 @@ export function viewEmpView() {
         );
         wd.forEach((date) => {
           const dayNum2 = new Date(date + "T00:00:00").getDay();
-          if ((dayNum2 === 5 || dayNum2 === 6) && (sh.id === "afternoon" || sh.id === "morning2")) {
+          if (!idsForDow(dayNum2).includes(sh.id)) {
             row.appendChild(
               e("td", { style: "background:rgba(var(--rgb-bg),0.27)" }, [
                 e("div", { style: "font-size:9px;color:var(--c-line)" }, "—"),
@@ -5811,7 +5813,7 @@ export function viewEmpView() {
           const [di, sid] = key.split("|");
           if (sid !== shiftId) return;
           const dt = new Date(targetDates[parseInt(di)] + "T00:00:00");
-          const isWE = dt.getDay() === 5 || dt.getDay() === 6;
+          const isWE = isWeekendDow(dt.getDay());
           if (isWE === isWeekend) count++;
         });
         return count;
@@ -5923,62 +5925,75 @@ export function viewEmpView() {
         )
       );
       quotaCard.appendChild(
-        e("div", { style: "display:grid;grid-template-columns:1fr 1fr;gap:8px" }, [
-          e("div", { style: "background:var(--c-bg);border-radius:8px;padding:8px" }, [
-            e(
-              "div",
-              { style: "font-size:11px;color:#3B82F6;font-weight:700;margin-bottom:6px" },
-              "ראשון — חמישי"
-            ),
-            ...BLOCK_SHIFTS.map((sh) => {
-              const lim = blockLimits.weekday?.[sh.id] ?? 3;
-              const used = getBlockCount(sh.id, false);
-              return e(
+        e(
+          "div",
+          {
+            style:
+              "display:grid;grid-template-columns:" +
+              (blockOptionsFor(true).length ? "1fr 1fr" : "1fr") +
+              ";gap:8px",
+          },
+          [
+            e("div", { style: "background:var(--c-bg);border-radius:8px;padding:8px" }, [
+              e(
                 "div",
-                {
-                  style: "display:flex;justify-content:space-between;font-size:11px;padding:2px 0",
-                },
-                [
-                  e("span", { style: "color:" + sh.color }, sh.label),
+                { style: "font-size:11px;color:#3B82F6;font-weight:700;margin-bottom:6px" },
+                dayGroupLabel(false)
+              ),
+              ...blockOptionsFor(false).map((sh) => {
+                const lim = blockLimits.weekday?.[sh.id] ?? 3;
+                const used = getBlockCount(sh.id, false);
+                return e(
+                  "div",
+                  {
+                    style:
+                      "display:flex;justify-content:space-between;font-size:11px;padding:2px 0",
+                  },
+                  [
+                    e("span", { style: "color:" + sh.color }, sh.label),
+                    e(
+                      "span",
+                      {
+                        style: `font-weight:700;color:${used >= lim ? "#EF4444" : "var(--c-text2)"}`,
+                      },
+                      `${used}/${lim}`
+                    ),
+                  ]
+                );
+              }),
+            ]),
+            !blockOptionsFor(true).length
+              ? null
+              : e("div", { style: "background:var(--c-bg);border-radius:8px;padding:8px" }, [
                   e(
-                    "span",
-                    {
-                      style: `font-weight:700;color:${used >= lim ? "#EF4444" : "var(--c-text2)"}`,
-                    },
-                    `${used}/${lim}`
+                    "div",
+                    { style: "font-size:11px;color:#A855F7;font-weight:700;margin-bottom:6px" },
+                    dayGroupLabel(true)
                   ),
-                ]
-              );
-            }),
-          ]),
-          e("div", { style: "background:var(--c-bg);border-radius:8px;padding:8px" }, [
-            e(
-              "div",
-              { style: "font-size:11px;color:#A855F7;font-weight:700;margin-bottom:6px" },
-              "שישי — שבת"
-            ),
-            ...BLOCK_SHIFTS.filter((sh) => sh.id !== "afternoon").map((sh) => {
-              const lim = blockLimits.weekend?.[sh.id] ?? 1;
-              const used = getBlockCount(sh.id, true);
-              return e(
-                "div",
-                {
-                  style: "display:flex;justify-content:space-between;font-size:11px;padding:2px 0",
-                },
-                [
-                  e("span", { style: "color:" + sh.color }, sh.label),
-                  e(
-                    "span",
-                    {
-                      style: `font-weight:700;color:${used >= lim ? "#EF4444" : "var(--c-text2)"}`,
-                    },
-                    `${used}/${lim}`
-                  ),
-                ]
-              );
-            }),
-          ]),
-        ])
+                  ...blockOptionsFor(true).map((sh) => {
+                    const lim = blockLimits.weekend?.[sh.id] ?? 1;
+                    const used = getBlockCount(sh.id, true);
+                    return e(
+                      "div",
+                      {
+                        style:
+                          "display:flex;justify-content:space-between;font-size:11px;padding:2px 0",
+                      },
+                      [
+                        e("span", { style: "color:" + sh.color }, sh.label),
+                        e(
+                          "span",
+                          {
+                            style: `font-weight:700;color:${used >= lim ? "#EF4444" : "var(--c-text2)"}`,
+                          },
+                          `${used}/${lim}`
+                        ),
+                      ]
+                    );
+                  }),
+                ]),
+          ]
+        )
       );
       card.appendChild(quotaCard);
 
@@ -6036,6 +6051,9 @@ export function viewEmpView() {
           const dayName = DAYS[dt.getDay()];
           const dayAllowed = allowedSlots[dayName] || [];
           if (dayAllowed.length === 0) return;
+          if (!isWorkDow(dt.getDay())) return;
+          const dayOpts = blockOptionsForDow(dt.getDay());
+          if (!dayOpts.length) return;
 
           const dayCard = e("div", {
             style:
@@ -6059,8 +6077,8 @@ export function viewEmpView() {
           const shiftsRow = e("div", {
             style: "display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px",
           });
-          const isWeekendDay = dt.getDay() === 5 || dt.getDay() === 6;
-          (isWeekendDay ? WEEKEND_SHIFTS : BLOCK_SHIFTS).forEach((sh) => {
+          const isWeekendDay = isWeekendDow(dt.getDay());
+          dayOpts.forEach((sh) => {
             const key = di + "|" + sh.id;
             const canBlock = dayAllowed.includes(sh.id);
             const picked = !!S.availDraft[key];
@@ -6498,14 +6516,12 @@ export function viewConstraintsModal() {
     );
     if (!localFixedShifts) localFixedShifts = {};
     // Day-by-day cards layout (mobile friendly)
-    const FIXED_SHIFTS = [
-      { id: "morning", label: "בוקר", color: "#F59E0B" },
-      { id: "afternoon", label: "צהריים", color: "#10B981" },
-      { id: "night", label: "לילה", color: "#6366F1" },
-    ];
+    // One button per shift group that runs that day; a group button fixes every
+    // shift in the group (בוקר → בוקר + בוקר ב׳).
     DAYS.forEach((dayName, dayIdx) => {
-      const isWE = dayIdx >= 5;
-      const dayShifts = isWE ? FIXED_SHIFTS.filter((sh) => sh.id !== "afternoon") : FIXED_SHIFTS;
+      if (!isWorkDow(dayIdx)) return;
+      const isWE = isWeekendDow(dayIdx);
+      const dayShifts = blockOptionsForDow(dayIdx);
       const dayRow = e("div", {
         style:
           "background:var(--c-bg);border:1px solid var(--c-line);border-radius:10px;padding:10px 12px;margin-bottom:6px;display:flex;align-items:center;justify-content:space-between",
@@ -6524,10 +6540,9 @@ export function viewConstraintsModal() {
       );
       const btnsWrap = e("div", { style: "display:flex;gap:6px;flex-wrap:wrap" });
       dayShifts.forEach((sh) => {
-        // "morning" button controls both morning and morning2
-        const key = dayIdx + "_" + sh.id;
-        const key2 = sh.id === "morning" ? dayIdx + "_morning2" : null;
-        const isFixed = !!localFixedShifts[key] || (key2 && !!localFixedShifts[key2]);
+        const keys = idsInGroup(sh.id).map((id) => dayIdx + "_" + id);
+        if (!keys.length) keys.push(dayIdx + "_" + sh.id);
+        const isFixed = keys.some((k) => !!localFixedShifts[k]);
         btnsWrap.appendChild(
           e(
             "button",
@@ -6541,13 +6556,8 @@ export function viewConstraintsModal() {
                 (isFixed ? sh.color : "var(--c-line2)") +
                 ";font-weight:700;font-size:12px;cursor:pointer;font-family:inherit;white-space:nowrap",
               onclick: () => {
-                if (isFixed) {
-                  delete localFixedShifts[key];
-                  if (key2) delete localFixedShifts[key2];
-                } else {
-                  localFixedShifts[key] = true;
-                  if (key2) localFixedShifts[key2] = true;
-                }
+                if (isFixed) keys.forEach((k) => delete localFixedShifts[k]);
+                else keys.forEach((k) => (localFixedShifts[k] = true));
                 rebuildModal();
               },
             },
@@ -6703,14 +6713,14 @@ export function viewConstraintsModal() {
       e(
         "div",
         { style: "font-weight:700;font-size:13px;color:#3B82F6;margin-bottom:8px" },
-        "ראשון — חמישי"
+        dayGroupLabel(false)
       )
     );
     limCard.appendChild(
       e(
         "div",
         { style: "display:flex;gap:10px;margin-bottom:14px" },
-        BLOCK_SHIFTS.map((sh) =>
+        blockOptionsFor(false).map((sh) =>
           div("form-col", [
             e("label", { style: "font-size:11px;font-weight:700;color:" + sh.color }, sh.label),
             e("input", {
@@ -6730,37 +6740,39 @@ export function viewConstraintsModal() {
       )
     );
 
-    // Weekend limits (Fri-Sat) — only morning + night (no afternoon)
-    limCard.appendChild(
-      e(
-        "div",
-        { style: "font-weight:700;font-size:13px;color:#A855F7;margin-bottom:8px" },
-        "שישי — שבת"
-      )
-    );
-    limCard.appendChild(
-      e(
-        "div",
-        { style: "display:flex;gap:10px;margin-bottom:8px" },
-        BLOCK_SHIFTS.filter((sh) => sh.id !== "afternoon").map((sh) =>
-          div("form-col", [
-            e("label", { style: "font-size:11px;font-weight:700;color:" + sh.color }, sh.label),
-            e("input", {
-              class: "fi",
-              type: "number",
-              min: 0,
-              max: 2,
-              value: localBlockLimits.weekend?.[sh.id] ?? 1,
-              style: "text-align:center",
-              oninput: (ev) => {
-                if (!localBlockLimits.weekend) localBlockLimits.weekend = {};
-                localBlockLimits.weekend[sh.id] = parseInt(ev.target.value) || 0;
-              },
-            }),
-          ])
+    // Weekend limits — only the shift groups that run on weekend days
+    if (blockOptionsFor(true).length) {
+      limCard.appendChild(
+        e(
+          "div",
+          { style: "font-weight:700;font-size:13px;color:#A855F7;margin-bottom:8px" },
+          dayGroupLabel(true)
         )
-      )
-    );
+      );
+      limCard.appendChild(
+        e(
+          "div",
+          { style: "display:flex;gap:10px;margin-bottom:8px" },
+          blockOptionsFor(true).map((sh) =>
+            div("form-col", [
+              e("label", { style: "font-size:11px;font-weight:700;color:" + sh.color }, sh.label),
+              e("input", {
+                class: "fi",
+                type: "number",
+                min: 0,
+                max: 2,
+                value: localBlockLimits.weekend?.[sh.id] ?? 1,
+                style: "text-align:center",
+                oninput: (ev) => {
+                  if (!localBlockLimits.weekend) localBlockLimits.weekend = {};
+                  localBlockLimits.weekend[sh.id] = parseInt(ev.target.value) || 0;
+                },
+              }),
+            ])
+          )
+        )
+      );
+    }
     limCard.appendChild(
       e("div", { style: "font-size:11px;color:var(--c-line2)" }, "0 = אסור לחסום כלל")
     );
