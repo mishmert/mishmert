@@ -1856,4 +1856,52 @@ export const DICT = {
     "The new main manager must be an active manager in the business",
     "Новый главный менеджер должен быть активным менеджером бизнеса",
   ],
+  // stations
+  "עמדה ללא שם": ["Unnamed station", "Пост без названия"],
+  עמדה: ["Station", "Пост"],
+  "כל העמדות": ["All stations", "Все посты"],
+  "הוסף לפחות עמדה אחת, או כבה את העמדות": [
+    "Add at least one station, or turn stations off",
+    "Добавьте хотя бы один пост или выключите посты",
+  ],
+  "לכל עמדה צריך שם": ["Every station needs a name", "У каждого поста должно быть название"],
+  עמדות: ["Stations", "Посты"],
+  "לעסק עם כמה עמדות: לכל עמדה משמרות משלה. לא חובה — אפשר להשאיר כבוי": [
+    "For a business with several stations: each station has its own shifts. Optional — can stay off",
+    "Для бизнеса с несколькими постами: у каждого поста свои смены. Необязательно",
+  ],
+  "שם העמדה (למנהלים)": ["Station name (managers)", "Название поста (для менеджеров)"],
+  "שם שהעובדים רואים (לא חובה)": [
+    "Name employees see (optional)",
+    "Имя для сотрудников (необязательно)",
+  ],
+  "להסיר את העמדה": ["Remove station", "Удалить пост"],
+  "המשמרות של העמדה יוסרו מהסידור. שיבוצים קודמים נשמרים בהיסטוריה": [
+    "The station's shifts will leave the schedule. Past assignments stay in the history",
+    "Смены поста уйдут из расписания. Прошлые назначения сохранятся",
+  ],
+  "הסר עמדה": ["Remove station", "Удалить пост"],
+  "השם האמיתי מוצג רק למנהלים. עובדים רואים את השם השני (ואם הוא ריק — את השם הרגיל)": [
+    "The real name is shown to managers only. Employees see the second name (or the regular one if it's empty)",
+    "Настоящее имя видят только менеджеры. Сотрудники видят второе имя (или обычное, если оно пустое)",
+  ],
+  "הוספת עמדה": ["Add station", "Добавить пост"],
+  "משמרת ב": ["Shift in ", "Смена: "],
+  "העתק משמרות מ": ["Copy shifts from", "Копировать смены из"],
+  "העמדות עודכנו": ["Stations updated", "Посты обновлены"],
+  "באילו עמדות": ["Which stations", "Какие посты"],
+  "מגביל עריכת סידור לעמדות שנבחרו": [
+    "Limits schedule editing to the selected stations",
+    "Ограничивает редактирование расписания выбранными постами",
+  ],
+  "באילו עמדות העובד יכול לעבוד. השיבוץ האוטומטי ישבץ אותו רק בהן": [
+    "Which stations this employee can work. Auto-schedule only uses these",
+    "На каких постах может работать сотрудник. Автоплан использует только их",
+  ],
+  "עמדות מורשות": ["Allowed stations", "Разрешённые посты"],
+  "לא מורשה בעמדה": ["Not allowed at this station", "Нет допуска к посту"],
+  "אין הרשאה לשנות עמדות של עובד": [
+    "No permission to change an employee's stations",
+    "Нет прав менять посты сотрудника",
+  ],
 };

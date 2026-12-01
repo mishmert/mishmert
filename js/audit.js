@@ -18,6 +18,7 @@
 // ══════════════════════════════════════════════════════
 "use strict";
 
+import { writableShift } from "./shift-config.js";
 import { S, resetState } from "./state.js";
 import { sb } from "./sb.js";
 import { _emailQueue, _processEmailQueue } from "./email.js";
@@ -118,6 +119,8 @@ export function saveScheduleToDB() {
         if (date === "id" || typeof shifts !== "object") return;
 
         Object.entries(shifts).forEach(([shift, empIds]) => {
+          // Scoped managers only write their own stations' shifts (RLS agrees).
+          if (!writableShift(shift)) return;
           if (!Array.isArray(empIds)) return;
           const uniqueEmpIds = [...new Set(empIds)];
           uniqueEmpIds.forEach((empId) => {

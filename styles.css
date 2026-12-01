@@ -4518,3 +4518,65 @@ svg.ei.lu-triangle-alert {
   padding: 4px 0;
   color: var(--c-text2);
 }
+
+/* ── Stations ─────────────────────────────────────────────────────── */
+.st-row td {
+  background: rgba(var(--rgb-bg), 0.6);
+  color: var(--c-text2);
+  font-weight: 800;
+  font-size: 12px;
+  padding: 6px 12px;
+  border-top: 1px solid var(--c-line);
+  text-align: start;
+}
+.se-stations {
+  border: 1px solid var(--c-line);
+  border-radius: 12px;
+  padding: 12px;
+  margin-top: 14px;
+  background: var(--c-bg);
+}
+.se-st-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.se-st-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+@media (max-width: 560px) {
+  .se-st-row {
+    grid-template-columns: 1fr auto;
+  }
+  .se-st-row input:nth-child(2) {
+    grid-column: 1 / 2;
+    grid-row: 2;
+  }
+}
+.se-st-h {
+  font-weight: 800;
+  font-size: 13px;
+  color: var(--c-strong);
+  margin: 14px 0 8px;
+  padding-bottom: 4px;
+  border-bottom: 2px solid var(--c-line);
+}
+.se-st-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.se-st-actions .fi {
+  max-width: 220px;
+}
+.mc-scope {
+  border-top: 1px solid var(--c-line);
+  padding-top: 8px;
+  margin-top: 4px;
+}

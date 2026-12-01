@@ -57,11 +57,24 @@ function freshDraft() {
       color: t.color || PALETTE[0],
       days: [...(t.days || [0, 1, 2, 3, 4, 5, 6])],
       overrides: ov[t.id] || {},
+      stationId: t.station_id || null,
       open: false,
+    }));
+  const stations = (rows.stations || [])
+    .filter((x) => x.active !== false)
+    .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
+    .map((x) => ({
+      id: x.id,
+      name: x.name || "",
+      display: x.display_name && x.display_name !== x.name ? x.display_name : "",
+      color: x.color || null,
     }));
   return {
     workDays: [...(S.business?.work_days || [0, 1, 2, 3, 4, 5, 6])],
     weekendDays: [...(S.business?.weekend_days || [])],
+    stationsOn: !!S.business?.stations_enabled,
+    stations,
+    removedStations: [],
     shifts,
     removed: [], // ids of existing shift types to deactivate
     dirty: false,
@@ -113,6 +126,11 @@ function timeInput(val, onSet) {
     },
   });
 }
+
+const stLabel = (d, sid) => {
+  const st = d.stations.find((x) => x.id === sid);
+  return st ? st.name || "עמדה ללא שם" : "";
+};
 
 function shiftRow(sh, idx, d) {
   const standalone = d.shifts.filter((o) => o !== sh && o.group === o.key);
@@ -218,13 +236,45 @@ function shiftRow(sh, idx, d) {
             e(
               "option",
               { value: o.key, selected: sh.group === o.key ? "selected" : null },
-              "יחד עם " + (o.label || "…") + " (חופפת)"
+              "יחד עם " +
+                (d.stationsOn && o.stationId ? stLabel(d, o.stationId) + " · " : "") +
+                (o.label || "…") +
+                " (חופפת)"
             )
           ),
         ]
       )
     )
   );
+
+  if (d.stationsOn && d.stations.length) {
+    row.appendChild(
+      field(
+        "עמדה",
+        e(
+          "select",
+          {
+            class: "fi no-tr",
+            onchange: (ev) => {
+              sh.stationId = ev.target.value || null;
+              touch();
+              render();
+            },
+          },
+          [
+            e("option", { value: "", selected: !sh.stationId ? "selected" : null }, "כל העמדות"),
+            ...d.stations.map((st) =>
+              e(
+                "option",
+                { value: st.id, selected: sh.stationId === st.id ? "selected" : null },
+                st.name || "עמדה ללא שם"
+              )
+            ),
+          ]
+        )
+      )
+    );
+  }
 
   // Days
   row.appendChild(e("div", { class: "se-sub" }, "באילו ימים"));
@@ -317,10 +367,11 @@ async function removeShift(idx) {
   render();
 }
 
-function addShift() {
+function addShift(stationId = null) {
   const d = D();
   const key = newKey();
   d.shifts.push({
+    stationId,
     id: null,
     key,
     label: "",
@@ -353,7 +404,14 @@ function validate(d) {
         return "שעות לא תקינות ב" + name + " ביום " + DAY_NAMES[dow];
     }
   }
-  const names = d.shifts.map((s) => s.label.trim());
+  if (d.stationsOn) {
+    if (!d.stations.length) return "הוסף לפחות עמדה אחת, או כבה את העמדות";
+    if (d.stations.some((st) => !st.name.trim())) return "לכל עמדה צריך שם";
+  }
+  // Same name is fine in different stations.
+  const names = d.shifts.map(
+    (s) => (d.stationsOn ? (s.stationId || "") + "|" : "") + s.label.trim()
+  );
   if (new Set(names).size !== names.length) return "יש שתי משמרות עם אותו שם";
   return null;
 }
@@ -370,13 +428,46 @@ async function save() {
 
   const workDays = [...d.workDays].sort();
   const weekendDays = d.weekendDays.filter((x) => workDays.includes(x)).sort();
+  const stationsOn = d.stationsOn && d.stations.length > 0;
   const { error: bErr } = await sb
     .from("businesses")
-    .update({ work_days: workDays, weekend_days: weekendDays })
+    .update({ work_days: workDays, weekend_days: weekendDays, stations_enabled: stationsOn })
     .eq("id", bizId);
   if (bErr) return fail(bErr);
   S.business.work_days = workDays;
   S.business.weekend_days = weekendDays;
+  S.business.stations_enabled = stationsOn;
+
+  // Stations (new → insert; temp ids are swapped for real ones on the shifts).
+  for (let i = 0; i < d.stations.length; i++) {
+    const st = d.stations[i];
+    const row = {
+      name: st.name.trim(),
+      display_name: st.display.trim() || null,
+      sort_order: i,
+      active: true,
+    };
+    if (st.id && !String(st.id).startsWith("new:")) {
+      const { error } = await sb.from("stations").update(row).eq("id", st.id);
+      if (error) return fail(error);
+    } else {
+      const tmp = st.id;
+      const { data, error } = await sb
+        .from("stations")
+        .insert({ ...row, business_id: bizId })
+        .select("id")
+        .single();
+      if (error) return fail(error);
+      st.id = data.id;
+      d.shifts.forEach((sh) => {
+        if (sh.stationId === tmp) sh.stationId = data.id;
+      });
+    }
+  }
+  for (const id of d.removedStations) {
+    const { error } = await sb.from("stations").update({ active: false }).eq("id", id);
+    if (error) return fail(error);
+  }
 
   // Shift types (existing → update, new → insert)
   for (let i = 0; i < d.shifts.length; i++) {
@@ -392,6 +483,7 @@ async function save() {
       color: sh.color,
       sort_order: i,
       active: true,
+      station_id: stationsOn ? sh.stationId || null : null,
     };
     if (sh.id) {
       const { error } = await sb.from("shift_types").update(row).eq("id", sh.id);
@@ -450,6 +542,127 @@ async function save() {
   return true;
 }
 
+// Copy every shift of one station into another. The copies share the source
+// shifts' group, so a constraint like "can't do mornings" covers both.
+function copyShifts(fromId, toId) {
+  const d = D();
+  const src = d.shifts.filter((sh) => sh.stationId === fromId);
+  src.forEach((sh) => {
+    const key = newKey();
+    d.shifts.push({
+      ...sh,
+      id: null,
+      key,
+      stationId: toId,
+      days: [...sh.days],
+      overrides: JSON.parse(JSON.stringify(sh.overrides || {})),
+      group: sh.group || sh.key,
+      open: false,
+    });
+  });
+  touch();
+  render();
+}
+
+function stationsSection(d) {
+  const box = e("div", { class: "se-stations" });
+  box.appendChild(
+    e("div", { class: "se-st-toggle" }, [
+      e("div", [
+        e("div", { class: "se-sub", style: "margin:0" }, "עמדות"),
+        e(
+          "div",
+          { class: "se-hint" },
+          "לעסק עם כמה עמדות: לכל עמדה משמרות משלה. לא חובה — אפשר להשאיר כבוי."
+        ),
+      ]),
+      e(
+        "button",
+        {
+          type: "button",
+          class: "mc-switch" + (d.stationsOn ? " on" : ""),
+          role: "switch",
+          "aria-checked": String(d.stationsOn),
+          onclick: () => {
+            d.stationsOn = !d.stationsOn;
+            if (d.stationsOn && !d.stations.length)
+              d.stations.push({ id: "new:" + newKey(), name: "", display: "", color: null });
+            touch();
+            render();
+          },
+        },
+        e("span", { class: "mc-knob" })
+      ),
+    ])
+  );
+  if (!d.stationsOn) return box;
+  d.stations.forEach((st, i) => {
+    box.appendChild(
+      e("div", { class: "se-st-row" }, [
+        e("input", {
+          class: "fi no-tr",
+          value: st.name,
+          placeholder: "שם העמדה (למנהלים)",
+          maxlength: "40",
+          oninput: (ev) => {
+            st.name = ev.target.value;
+            touch();
+          },
+        }),
+        e("input", {
+          class: "fi no-tr",
+          value: st.display,
+          placeholder: "שם שהעובדים רואים (לא חובה)",
+          maxlength: "40",
+          oninput: (ev) => {
+            st.display = ev.target.value;
+            touch();
+          },
+        }),
+        btn(
+          "se-icon se-del",
+          "🗑️",
+          async () => {
+            const ok = await uiConfirm({
+              title: "להסיר את העמדה " + (st.name || "") + "?",
+              message: "המשמרות של העמדה יוסרו מהסידור. שיבוצים קודמים נשמרים בהיסטוריה.",
+              tone: "warn",
+              okLabel: "הסר",
+            });
+            if (!ok) return;
+            if (!String(st.id).startsWith("new:")) d.removedStations.push(st.id);
+            d.stations.splice(i, 1);
+            d.shifts
+              .filter((sh) => sh.stationId === st.id)
+              .forEach((sh) => {
+                if (sh.id) d.removed.push(sh.id);
+              });
+            d.shifts = d.shifts.filter((sh) => sh.stationId !== st.id);
+            touch();
+            render();
+          },
+          { title: "הסר עמדה" }
+        ),
+      ])
+    );
+  });
+  box.appendChild(
+    e(
+      "div",
+      { class: "se-hint" },
+      "השם האמיתי מוצג רק למנהלים. עובדים רואים את השם השני (ואם הוא ריק — את השם הרגיל)."
+    )
+  );
+  box.appendChild(
+    btn("se-ghost se-add", "+ הוספת עמדה", () => {
+      d.stations.push({ id: "new:" + newKey(), name: "", display: "", color: null });
+      touch();
+      render();
+    })
+  );
+  return box;
+}
+
 export function shiftEditorCard() {
   const d = D();
   const card = div("card se-card", [e("div", { class: "card-title" }, "🕐 משמרות ושעות")]);
@@ -476,9 +689,50 @@ export function shiftEditorCard() {
     })
   );
 
+  card.appendChild(stationsSection(d));
+
   card.appendChild(e("div", { class: "se-sub", style: "margin-top:16px" }, "משמרות"));
-  d.shifts.forEach((sh, i) => card.appendChild(shiftRow(sh, i, d)));
-  card.appendChild(btn("se-ghost se-add", "+ הוספת משמרת", addShift));
+  if (d.stationsOn && d.stations.length) {
+    // Grouped by station; shifts of all stations first.
+    [null, ...d.stations.map((st) => st.id)].forEach((sid) => {
+      const list = d.shifts
+        .map((sh, i) => [sh, i])
+        .filter(([sh]) => (sh.stationId || null) === sid);
+      if (sid === null && !list.length) return;
+      card.appendChild(
+        e("div", { class: "se-st-h no-tr" }, sid ? stLabel(d, sid) || "עמדה ללא שם" : "כל העמדות")
+      );
+      list.forEach(([sh, i]) => card.appendChild(shiftRow(sh, i, d)));
+      if (sid) {
+        const others = d.stations.filter(
+          (st) => st.id !== sid && d.shifts.some((sh) => sh.stationId === st.id)
+        );
+        card.appendChild(
+          e("div", { class: "se-st-actions" }, [
+            btn("se-ghost", "+ משמרת ב" + (stLabel(d, sid) || "עמדה"), () => addShift(sid)),
+            others.length
+              ? e(
+                  "select",
+                  {
+                    class: "fi no-tr",
+                    onchange: (ev) => {
+                      if (ev.target.value) copyShifts(ev.target.value, sid);
+                    },
+                  },
+                  [
+                    e("option", { value: "" }, "העתק משמרות מ…"),
+                    ...others.map((st) => e("option", { value: st.id }, st.name || "עמדה")),
+                  ]
+                )
+              : null,
+          ])
+        );
+      }
+    });
+  } else {
+    d.shifts.forEach((sh, i) => card.appendChild(shiftRow(sh, i, d)));
+    card.appendChild(btn("se-ghost se-add", "+ הוספת משמרת", () => addShift()));
+  }
 
   card.appendChild(
     e("div", { class: "se-actions" }, [

@@ -15,6 +15,7 @@ import { render } from "./main.js";
 import { logAction } from "./audit.js";
 import { loadEmployees } from "./data.js";
 import { PERMS, can, isOwner } from "./roles.js";
+import { STATIONS, stationsEnabled } from "./shift-config.js";
 
 const isMgr = (p) => p.role === "admin" || p.role === "manager";
 const permsOf = (p) => {
@@ -63,6 +64,63 @@ async function setRole(emp, role) {
   render();
 }
 
+async function saveScope(emp, next) {
+  const { error } = await sb.from("profiles").update({ manage_station_ids: next }).eq("id", emp.id);
+  if (error) {
+    toast("שמירה נכשלה — " + friendlyError(error), "err");
+    return render();
+  }
+  emp.manage_station_ids = next;
+  logAction("manager_stations_updated", { employee_id: emp.id, stations: next });
+  toast("העמדות עודכנו ✓");
+  render();
+}
+
+// Which stations a manager may schedule. null = all.
+function scopeChips(emp, editable) {
+  const scope = Array.isArray(emp.manage_station_ids) ? emp.manage_station_ids : null;
+  const all = scope === null;
+  const wrap = e("div", { class: "mc-scope" }, [
+    e("div", { class: "mc-perm-l" }, "באילו עמדות"),
+    e("div", { class: "mc-hint" }, "מגביל עריכת סידור לעמדות שנבחרו"),
+  ]);
+  const chips = e("div", { class: "se-days", style: "margin-top:6px" });
+  chips.appendChild(
+    e(
+      "button",
+      {
+        type: "button",
+        class: "se-day" + (all ? " on" : ""),
+        style: "padding:0 12px",
+        disabled: editable ? null : "disabled",
+        onclick: () => saveScope(emp, all ? STATIONS.slice(0, 1).map((x) => x.id) : null),
+      },
+      "כל העמדות"
+    )
+  );
+  STATIONS.forEach((st) => {
+    const on = !all && scope.includes(st.id);
+    chips.appendChild(
+      e(
+        "button",
+        {
+          type: "button",
+          class: "se-day no-tr" + (on ? " on" : ""),
+          style: "padding:0 12px",
+          disabled: editable && !all ? null : "disabled",
+          onclick: () => {
+            const next = on ? scope.filter((x) => x !== st.id) : [...scope, st.id];
+            saveScope(emp, next.length ? next : null);
+          },
+        },
+        st.name
+      )
+    );
+  });
+  wrap.appendChild(chips);
+  return wrap;
+}
+
 function toggle(on, onClick, disabled) {
   return e(
     "button",
@@ -109,6 +167,7 @@ function managerRow(emp, editable) {
       ])
     );
   });
+  if (stationsEnabled()) row.appendChild(scopeChips(emp, editable));
   return row;
 }
 

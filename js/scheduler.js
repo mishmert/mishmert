@@ -39,7 +39,9 @@ import {
   kindOf,
   shiftGroups,
   targetFor,
+  empCanWork,
   weekendDays,
+  writableShift,
 } from "./shift-config.js";
 import { getBlockingVacation } from "./actions.js";
 import { _saveTimer, logAction } from "./audit.js";
@@ -299,7 +301,13 @@ export async function runSmartSchedule() {
     // "no double shift today" check works correctly.
     dayShiftIds.forEach((shiftId) => {
       const lockedKey = dateStr + "|" + shiftId;
-      const lockedEmpIds = S.lockedSlots[lockedKey] ? [...S.lockedSlots[lockedKey]] : [];
+      // Shifts of stations this manager doesn't run stay exactly as they are,
+      // and count toward everyone's totals like locked slots.
+      const lockedEmpIds = !writableShift(shiftId)
+        ? [...(S.schedule?.[dateStr]?.[shiftId] || [])]
+        : S.lockedSlots[lockedKey]
+          ? [...S.lockedSlots[lockedKey]]
+          : [];
       newSched[dateStr][shiftId] = [...lockedEmpIds];
       lockedEmpIds.forEach((id) => {
         totalCount[id] = (totalCount[id] || 0) + 1;
@@ -315,6 +323,7 @@ export async function runSmartSchedule() {
       // Find which shift (if any) is fixed for this employee today
       const fixedShiftForToday = dayShiftIds.find((sh) => emp.fixed_shifts[dayOfWeek + "_" + sh]);
       if (!fixedShiftForToday) return;
+      if (!writableShift(fixedShiftForToday) || !empCanWork(emp, fixedShiftForToday)) return;
       // Respect active_days — if the employee isn't active today, skip even their fixed shift.
       const activeDaysEmp = emp.active_days || [0, 1, 2, 3, 4, 5, 6];
       if (!activeDaysEmp.includes(dayOfWeek)) return;
@@ -367,6 +376,7 @@ export async function runSmartSchedule() {
     });
 
     orderedShiftIds.forEach((shiftId, shIdx) => {
+      if (!writableShift(shiftId)) return;
       const lockedKey = dateStr + "|" + shiftId;
       const lockedEmpIds = S.lockedSlots[lockedKey] ? [...S.lockedSlots[lockedKey]] : [];
 
@@ -478,7 +488,7 @@ export async function runSmartSchedule() {
 
   // The top-up slot: the business's evening shift (SOC: צהריים). A business
   // without one simply skips this pass.
-  const fillerId = idsOfKind("evening")[0] || null;
+  const fillerId = idsOfKind("evening").find((id) => writableShift(id)) || null;
   const MIN_TOPUP_REST_MIN = 9 * 60;
   const _ymd = (d) =>
     d.getFullYear() +
@@ -535,6 +545,7 @@ export async function runSmartSchedule() {
         // Check allowed shifts
         const empAllowed = emp.allowed_shifts || SHIFTS.map((s) => s.id);
         if (!empAllowed.includes(fillerId)) continue;
+        if (!empCanWork(emp, fillerId)) continue;
         // Fixed_shifts — if the employee has a fixed shift on another day type today,
         // they're reserved for that; don't force them into afternoon.
         if (emp.fixed_shifts) {
@@ -659,6 +670,7 @@ export async function runSmartSchedule() {
             for (const dateStr in newSched) {
               for (const shiftId in newSched[dateStr]) {
                 if (_typeOf(shiftId) !== typeA) continue;
+                if (!writableShift(shiftId)) continue;
                 if (!newSched[dateStr][shiftId].includes(empA)) continue;
                 // Is this slot locked? Skip if it is.
                 if ((S.lockedSlots[dateStr + "|" + shiftId] || new Set()).has(empA)) continue;
@@ -666,6 +678,7 @@ export async function runSmartSchedule() {
                 for (const dateStr2 in newSched) {
                   for (const shiftId2 in newSched[dateStr2]) {
                     if (_typeOf(shiftId2) !== typeB) continue;
+                    if (!writableShift(shiftId2)) continue;
                     if (!newSched[dateStr2][shiftId2].includes(empB)) continue;
                     if ((S.lockedSlots[dateStr2 + "|" + shiftId2] || new Set()).has(empB)) continue;
                     // Would empA fit shiftId2 on dateStr2?
@@ -685,6 +698,7 @@ export async function runSmartSchedule() {
                     const empBAllowed = empBObj.allowed_shifts || SHIFTS.map((s) => s.id);
                     if (!empAAllowed.includes(shiftId2)) continue;
                     if (!empBAllowed.includes(shiftId)) continue;
+                    if (!empCanWork(empAObj, shiftId2) || !empCanWork(empBObj, shiftId)) continue;
                     // Respect fixed_shifts — don't move anyone OUT of a slot that was
                     // locked to them by their fixed schedule (e.g. Ykava on morning2),
                     // and don't move anyone INTO a slot where someone else should be fixed.
@@ -854,6 +868,8 @@ export async function runSmartSchedule() {
       Object.entries(S.schedule).forEach(([date, shifts]) => {
         if (date === "id" || !shifts || typeof shifts !== "object") return;
         Object.entries(shifts).forEach(([shift, empIds]) => {
+          // Scoped managers only write their own stations' shifts (RLS agrees).
+          if (!writableShift(shift)) return;
           if (!Array.isArray(empIds)) return;
           const unique = [...new Set(empIds)];
           unique.forEach((empId) => {

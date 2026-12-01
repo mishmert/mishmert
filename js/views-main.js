@@ -30,6 +30,12 @@
 "use strict";
 
 import {
+  STATIONS,
+  shiftBaseLabel,
+  stationById,
+  stationOf,
+  stationsEnabled,
+  writableShift,
   blockOptionsFor,
   blockOptionsForDow,
   dayGroupLabel,
@@ -1324,11 +1330,33 @@ export function viewSchedule() {
     tbody.appendChild(absRow);
   }
 
+  let _lastStation = undefined;
   SHIFTS.forEach((shift) => {
+    // Businesses with stations: a header row above each station's shifts.
+    if (stationsEnabled()) {
+      const sid = stationOf(shift.id);
+      if (sid !== _lastStation) {
+        _lastStation = sid;
+        const st = stationById(sid);
+        tbody.appendChild(
+          e("tr", { class: "st-row" }, [
+            e(
+              "td",
+              { colspan: String(wdDisplay.length + 1), class: "no-tr" },
+              st ? st.name : "כל העמדות"
+            ),
+          ])
+        );
+      }
+    }
     const row = e("tr");
     row.appendChild(
       e("td", { style: "border-right:2px solid " + shift.color + "44;padding-right:12px" }, [
-        e("div", { style: "font-weight:700;font-size:13px;color:" + shift.color }, shift.label),
+        e(
+          "div",
+          { style: "font-weight:700;font-size:13px;color:" + shift.color },
+          stationsEnabled() ? shiftBaseLabel(shift.id) : shift.label
+        ),
         e(
           "div",
           { style: "font-size:10px;color:var(--c-line2);direction:ltr;text-align:right" },
@@ -1353,7 +1381,7 @@ export function viewSchedule() {
       }
       const empIds = S.schedule[date]?.[shift.id] || [];
       const isSel = S.selectedCell?.date === date && S.selectedCell?.shift === shift.id;
-      const canEdit = canSched();
+      const canEdit = canSched() && writableShift(shift.id);
       const _isTouchDev = "ontouchstart" in window || navigator.maxTouchPoints > 0;
       const tdProps = {
         class: isSel ? "selected" : "",
@@ -6390,6 +6418,8 @@ export function viewConstraintsModal() {
   let localActiveDays = [...(emp.active_days || [0, 1, 2, 3, 4, 5, 6])]; // 0=Sun..6=Sat
   let localWorkShifts = [...(emp.allowed_shifts || SHIFTS.map((s) => s.id))];
   let localFixedShifts = JSON.parse(JSON.stringify(emp.fixed_shifts || {}));
+  // Stations this employee works (null = all). Only shown for businesses with stations.
+  let localStations = Array.isArray(emp.station_ids) ? [...emp.station_ids] : null;
   let localExcludeFrom = emp.exclude_from || null;
   let localExcludeTo = emp.exclude_to || null;
   let localExcludeReason = emp.exclude_reason || "";
@@ -6512,6 +6542,58 @@ export function viewConstraintsModal() {
     });
     shiftsCard.appendChild(shiftsGrid);
     modal.appendChild(shiftsCard);
+
+    // ── Stations ──
+    if (stationsEnabled()) {
+      const stCard = div("card", [
+        e("div", { class: "form-label", style: "margin-bottom:6px" }, "🏢 עמדות"),
+        e(
+          "div",
+          { style: "font-size:11px;color:var(--c-line2);margin-bottom:10px" },
+          "באילו עמדות העובד יכול לעבוד. השיבוץ האוטומטי ישבץ אותו רק בהן."
+        ),
+      ]);
+      const chips = e("div", { class: "se-days" });
+      const all = localStations === null;
+      chips.appendChild(
+        e(
+          "button",
+          {
+            type: "button",
+            class: "se-day" + (all ? " on" : ""),
+            style: "padding:0 12px",
+            onclick: () => {
+              localStations = all ? [] : null;
+              rebuildModal();
+            },
+          },
+          "כל העמדות"
+        )
+      );
+      STATIONS.forEach((st) => {
+        const on = !all && localStations.includes(st.id);
+        chips.appendChild(
+          e(
+            "button",
+            {
+              type: "button",
+              class: "se-day no-tr" + (on ? " on" : ""),
+              style: "padding:0 12px",
+              disabled: all ? "disabled" : null,
+              onclick: () => {
+                localStations = on
+                  ? localStations.filter((x) => x !== st.id)
+                  : [...localStations, st.id];
+                rebuildModal();
+              },
+            },
+            st.name
+          )
+        );
+      });
+      stCard.appendChild(chips);
+      modal.appendChild(stCard);
+    }
 
     // ── Fixed schedule ──
     const fixedCard = div(
@@ -6808,6 +6890,9 @@ export function viewConstraintsModal() {
               excludeTo: localExcludeTo,
               excludeReason: localExcludeReason,
               fixedShifts: localFixedShifts,
+              ...(stationsEnabled()
+                ? { stationIds: localStations && localStations.length ? localStations : null }
+                : {}),
             });
           },
           { style: "flex:1" }

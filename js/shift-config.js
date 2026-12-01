@@ -22,11 +22,35 @@ import {
   SHIFT_LABELS,
   WEEKEND_SHIFTS,
 } from "./constants.js";
+import { S } from "./state.js";
 
 // key → { typeId, kind, blockGroup, headcount, days, dayHeadcount: {dow: n} }
 export const SHIFT_META = {};
 let _version = 1;
 export const isConfigV2 = () => _version >= 2;
+// Active stations (empty when the business doesn't use stations).
+export const STATIONS = [];
+export const stationsEnabled = () => STATIONS.length > 0;
+export const stationOf = (id) => SHIFT_META[id]?.stationId || null;
+export const stationById = (sid) => STATIONS.find((x) => x.id === sid) || null;
+// The shift's own name, without the "station · " prefix.
+export const shiftBaseLabel = (id) => SHIFT_META[id]?.baseLabel || SHIFT_BY_ID[id]?.label || id;
+// Can the logged-in manager write this shift? (owner / no scope / no station → yes)
+export function writableShift(id) {
+  if (!stationsEnabled()) return true;
+  if (_biz?.owner_id && _biz.owner_id === S.user?.id) return true;
+  const scope = S.profile?.manage_station_ids;
+  if (!Array.isArray(scope)) return true;
+  const st = stationOf(id);
+  return !st || scope.includes(st);
+}
+// May this employee work this shift? (no station on the shift / no list → yes)
+export function empCanWork(emp, id) {
+  if (!stationsEnabled()) return true;
+  const st = stationOf(id);
+  const list = emp?.station_ids;
+  return !st || !Array.isArray(list) || list.length === 0 || list.includes(st);
+}
 
 const hhmm = (t) => (t ? String(t).slice(0, 5) : t);
 const refill = (arr, items) => {
@@ -126,7 +150,8 @@ export function blockOptionsForDow(dow) {
       if (st < bestS) ((bestS = st), (start = d.start));
       if (en > bestE) ((bestE = en), (end = d.end));
     });
-    out.push({ id: g, label: first?.label || g, color: first?.color || "#64748B", start, end });
+    const label = (first && SHIFT_META[first.id]?.baseLabel) || first?.label || g;
+    out.push({ id: g, label, color: first?.color || "#64748B", start, end });
   });
   return out;
 }
@@ -220,19 +245,32 @@ function rebuildLookups() {
 
 // ── v2 ────────────────────────────────────────────────────────────────
 // Pure: rows in, plain model out. Exported for the equivalence test.
-export function buildShiftModel(types, overrides, business) {
+export function buildShiftModel(types, overrides, business, stations) {
+  // Stations (optional): shifts of an inactive station drop out; the rest are
+  // ordered station by station, and the label carries the station name.
+  const useStations = !!business?.stations_enabled && (stations || []).length > 0;
+  const stById = {};
+  (stations || []).forEach((st) => (stById[st.id] = st));
+  const stOrder = (t) =>
+    t.station_id && stById[t.station_id] ? (stById[t.station_id].sort_order ?? 0) + 1 : 0;
   const active = (types || [])
     .filter((t) => t.active !== false)
-    .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
+    .filter((t) => !useStations || !t.station_id || stById[t.station_id]?.active !== false)
+    .sort((a, b) =>
+      useStations
+        ? stOrder(a) - stOrder(b) || (a.sort_order ?? 0) - (b.sort_order ?? 0)
+        : (a.sort_order ?? 0) - (b.sort_order ?? 0)
+    );
   const weekendDays = business?.weekend_days || [5, 6];
   const ovBy = {};
   (overrides || []).forEach((o) => {
     (ovBy[o.shift_type_id] ||= {})[o.dow] = o;
   });
 
+  const stName = (t) => (useStations && t.station_id ? stById[t.station_id]?.name : null);
   const shifts = active.map((t) => ({
     id: t.key,
-    label: t.label,
+    label: stName(t) ? stName(t) + " · " + t.label : t.label,
     start: hhmm(t.start_time),
     end: hhmm(t.end_time),
     color: t.color,
@@ -250,6 +288,8 @@ export function buildShiftModel(types, overrides, business) {
       headcount: t.headcount,
       days: t.days || [0, 1, 2, 3, 4, 5, 6],
       dayHeadcount,
+      baseLabel: t.label,
+      stationId: useStations ? t.station_id || null : null,
     };
   });
 
@@ -274,11 +314,17 @@ export function buildShiftModel(types, overrides, business) {
       });
     });
   }
-  return { shifts, meta, days, weekendDays };
+  const stationList = useStations
+    ? (stations || [])
+        .filter((x) => x.active !== false)
+        .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
+    : [];
+  return { shifts, meta, days, weekendDays, stations: stationList };
 }
 
 export function applyShiftModel(model) {
   _version = 2;
+  refill(STATIONS, model.stations || []);
   refill(
     SHIFTS,
     model.shifts.map((s) => ({ ...s }))
@@ -325,7 +371,24 @@ async function fetchRows(sb, businessId) {
     .select("shift_type_id,dow,start_time,end_time,headcount")
     .in("shift_type_id", ids);
   if (e2) throw e2;
-  return { types, overrides: overrides || [] };
+  // Stations: managers read the table (real names); employees only get the
+  // display names through get_my_stations_public().
+  let stations = [];
+  if (_biz?.stations_enabled) {
+    const mgr = S.profile?.role === "admin" || S.profile?.role === "manager";
+    if (mgr) {
+      const { data } = await sb
+        .from("stations")
+        .select("id,name,display_name,color,sort_order,active")
+        .eq("business_id", businessId);
+      stations = data || [];
+    }
+    if (!stations.length) {
+      const { data } = await sb.rpc("get_my_stations_public");
+      stations = (data || []).map((x) => ({ ...x, display_name: x.name }));
+    }
+  }
+  return { types, overrides: overrides || [], stations };
 }
 
 // Entry point from loadAll(). Returns the version actually applied.
@@ -338,7 +401,7 @@ export async function loadShiftConfig(sb, business) {
   try {
     const rows = await fetchRows(sb, business.id);
     _rows = rows;
-    applyShiftModel(buildShiftModel(rows.types, rows.overrides, business));
+    applyShiftModel(buildShiftModel(rows.types, rows.overrides, business, rows.stations));
     try {
       localStorage.setItem(CACHE_KEY(business.id), JSON.stringify(rows));
     } catch (_) {
@@ -359,7 +422,7 @@ export function restoreShiftConfigFromCache(business) {
     if (!rows?.types?.length) return false;
     _biz = business;
     _rows = rows;
-    applyShiftModel(buildShiftModel(rows.types, rows.overrides, business));
+    applyShiftModel(buildShiftModel(rows.types, rows.overrides, business, rows.stations));
     return true;
   } catch (_) {
     return false;

@@ -10,7 +10,7 @@
 "use strict";
 
 import { getBlockingVacation } from "./actions.js";
-import { groupOf, kindOf, shiftGroups } from "./shift-config.js";
+import { empCanWork, groupOf, kindOf, shiftGroups } from "./shift-config.js";
 export const DAYS = ["ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת"];
 export const SHIFTS = [
   { id: "morning", label: "בוקר", start: "07:00", end: "15:00", color: "#F59E0B" },
@@ -127,6 +127,12 @@ export const RULES = {
       if (!allowed.includes(ctx.shiftId)) return { blocked: true, reason: "משמרת לא מותרת" };
       return null;
     },
+  },
+  stationAllowed: {
+    name: "עמדות מורשות",
+    enabled: true,
+    check: (ctx) =>
+      empCanWork(ctx.emp, ctx.shiftId) ? null : { blocked: true, reason: "לא מורשה בעמדה" },
   },
   maxShifts: {
     name: "מקסימום משמרות",

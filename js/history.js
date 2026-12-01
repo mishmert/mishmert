@@ -15,6 +15,7 @@
 // ══════════════════════════════════════════════════════
 "use strict";
 
+import { writableShift } from "./shift-config.js";
 import { S } from "./state.js";
 import { getWeekDates, toast, uiConfirm } from "./utils.js";
 import { render } from "./main.js";
@@ -131,6 +132,8 @@ export async function restoreSnapshot(snapshot) {
   Object.entries(S.schedule).forEach(([date, shifts]) => {
     if (date === "id" || !shifts || typeof shifts !== "object") return;
     Object.entries(shifts).forEach(([shift, empIds]) => {
+      // Scoped managers only write their own stations' shifts (RLS agrees).
+      if (!writableShift(shift)) return;
       if (!Array.isArray(empIds)) return;
       const unique = [...new Set(empIds)];
       unique.forEach((empId) => {
@@ -215,6 +218,8 @@ export async function undoAutoSchedule() {
   Object.entries(S.schedule).forEach(([date, shifts]) => {
     if (date === "id" || !shifts || typeof shifts !== "object") return;
     Object.entries(shifts).forEach(([shift, empIds]) => {
+      // Scoped managers only write their own stations' shifts (RLS agrees).
+      if (!writableShift(shift)) return;
       if (!Array.isArray(empIds)) return;
       const unique = [...new Set(empIds)];
       unique.forEach((empId) => {
