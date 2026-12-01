@@ -9,6 +9,7 @@ import { e, div, btn } from "./utils.js";
 import { render } from "./main.js";
 import { ic } from "./icons.js";
 import { applyLang, cachedLang } from "./i18n.js";
+import { demoSection } from "./landing-demo.js";
 
 export const CONTACT_EMAIL = "hello@mishmert.com";
 // Public price list on the front page. Off until the prices in the `plans`
@@ -103,18 +104,37 @@ function mockSchedule() {
     { label: "ערב", color: "#10B981", cells: ["רון", "דנה", "אבי", "מאיה", "יוסי"] },
     { label: "לילה", color: "#6366F1", cells: ["אבי", "רון", "יוסי", "אבי", "מאיה"] },
   ];
-  return e("div", { class: "ld-mock", "aria-hidden": "true" }, [
-    e("div", { class: "ld-mock-bar" }, [e("span"), e("span"), e("span")]),
-    e("div", { class: "ld-mock-grid" }, [
-      e("div"),
-      ...days.map((d) => e("div", { class: "ld-mock-day" }, d)),
-      ...rows.flatMap((r) => [
-        e("div", { class: "ld-mock-lbl", style: "color:" + r.color }, r.label),
-        ...r.cells.map((c) =>
-          e("div", { class: "ld-mock-cell no-tr", style: "--mc:" + r.color }, c)
-        ),
+  // Loops: the grid empties, "auto-schedule" pulses, cells pop in one by one,
+  // "published" toast — pure CSS (styles.css .ld-mock*).
+  return e("div", { class: "ld-mock-wrap", "aria-hidden": "true" }, [
+    e("div", { class: "ld-mock" }, [
+      e("div", { class: "ld-mock-bar" }, [
+        e("span"),
+        e("span"),
+        e("span"),
+        e("b", { class: "ld-mock-auto" }, [ic("zap", 13), e("span", "שיבוץ אוטומטי")]),
       ]),
+      e("div", { class: "ld-mock-grid" }, [
+        e("div"),
+        ...days.map((d) => e("div", { class: "ld-mock-day" }, d)),
+        ...rows.flatMap((r, ri) => [
+          e("div", { class: "ld-mock-lbl", style: "color:" + r.color }, r.label),
+          ...r.cells.map((c, ci) =>
+            e(
+              "div",
+              { class: "ld-mock-cell no-tr", style: "--mc:" + r.color + ";--i:" + (ci * 3 + ri) },
+              c
+            )
+          ),
+        ]),
+      ]),
+      e("div", { class: "ld-mock-toast" }, [ic("circle-check", 15), e("span", "הסידור פורסם")]),
     ]),
+    e("div", { class: "ld-float ld-float-a" }, [
+      ic("bell", 15),
+      e("span", "דנה הגישה חסימות לשבוע הבא"),
+    ]),
+    e("div", { class: "ld-float ld-float-b" }, [ic("repeat", 15), e("span", "החילוף אושר")]),
   ]);
 }
 
@@ -189,9 +209,38 @@ function pricingSection() {
   ]);
 }
 
+// Scroll-in reveal for elements marked .ld-rv. Hidden only when this runs
+// (.ld.rv-on), so without IntersectionObserver / with reduced motion all
+// content is simply visible.
+function setupReveal(root) {
+  const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  if (reduce || !("IntersectionObserver" in window)) return;
+  root.classList.add("rv-on");
+  const io = new IntersectionObserver(
+    (ents) =>
+      ents.forEach((en) => {
+        if (en.isIntersecting) {
+          en.target.classList.add("in");
+          io.unobserve(en.target);
+        }
+      }),
+    { threshold: 0.12, rootMargin: "0px 0px -40px 0px" }
+  );
+  root.querySelectorAll(".ld-rv").forEach((el) => io.observe(el));
+}
+
+const toDemo = () => document.getElementById("demo")?.scrollIntoView({ behavior: "smooth" });
+
 export function viewLanding() {
+  const root = landingPage();
+  setupReveal(root);
+  return root;
+}
+
+function landingPage() {
   const mail = "mailto:" + CONTACT_EMAIL + "?subject=" + encodeURIComponent("פתיחת עסק במשמרת");
   return e("div", { class: "ld" }, [
+    e("div", { class: "ld-blobs", "aria-hidden": "true" }, [e("i"), e("i"), e("i")]),
     // Top bar
     e("header", { class: "ld-top" }, [
       e("div", { class: "ld-brand no-tr" }, [
@@ -204,7 +253,7 @@ export function viewLanding() {
     // Hero
     e("section", { class: "ld-hero" }, [
       e("div", { class: "ld-hero-txt" }, [
-        e("h1", "סידור משמרות בלי כאב ראש"),
+        e("h1", [e("span", "סידור משמרות"), " ", e("span", { class: "ld-grad" }, "בלי כאב ראש")]),
         e(
           "p",
           { class: "ld-lead" },
@@ -212,33 +261,42 @@ export function viewLanding() {
         ),
         e("div", { class: "ld-cta" }, [
           e("a", { class: "ld-btn ld-btn-main", href: mail }, "לפתיחת עסק"),
-          btn("ld-btn ld-btn-ghost", "כבר יש לי חשבון", toLogin),
+          e("button", { type: "button", class: "ld-btn ld-btn-ghost", onclick: toDemo }, [
+            ic("play", 16),
+            e("span", "צפו בהדגמה"),
+          ]),
         ]),
         e("div", { class: "ld-note" }, "עברית מלאה · בנייד ובמחשב · אימות דו-שלבי"),
       ]),
       mockSchedule(),
     ]),
 
+    demoSection(),
+
     // Features
     e("section", { class: "ld-sec" }, [
-      e("h2", "כל מה שצריך כדי לנהל משמרות"),
+      e("h2", { class: "ld-rv" }, "כל מה שצריך כדי לנהל משמרות"),
       e(
         "div",
         { class: "ld-feats" },
-        FEATURES.map((f) =>
-          e("div", { class: "ld-feat" }, [icn(f.icon), e("h3", f.title), e("p", f.text)])
+        FEATURES.map((f, i) =>
+          e("div", { class: "ld-feat ld-rv", style: "--d:" + (i % 3) * 90 + "ms" }, [
+            icn(f.icon),
+            e("h3", f.title),
+            e("p", f.text),
+          ])
         )
       ),
     ]),
 
     // How it works
     e("section", { class: "ld-sec" }, [
-      e("h2", "איך זה עובד"),
+      e("h2", { class: "ld-rv" }, "שלושה צעדים ואתם בפנים"),
       e(
         "div",
         { class: "ld-steps" },
-        STEPS.map((s) =>
-          e("div", { class: "ld-step" }, [
+        STEPS.map((s, i) =>
+          e("div", { class: "ld-step ld-rv", style: "--d:" + i * 140 + "ms" }, [
             e("div", { class: "ld-step-n" }, s.n),
             e("h3", s.title),
             e("p", s.text),
@@ -248,7 +306,7 @@ export function viewLanding() {
     ]),
 
     // Security & privacy
-    e("section", { class: "ld-sec ld-trust" }, [
+    e("section", { class: "ld-sec ld-trust ld-rv" }, [
       e("h2", "המידע של העסק נשאר של העסק"),
       e(
         "p",
@@ -258,14 +316,19 @@ export function viewLanding() {
       e(
         "div",
         { class: "ld-trust-list" },
-        TRUST.map((t) => e("div", { class: "ld-trust-i" }, [icn(t.icon, 18), e("span", t.text)]))
+        TRUST.map((t, i) =>
+          e("div", { class: "ld-trust-i ld-rv", style: "--d:" + i * 80 + "ms" }, [
+            icn(t.icon, 18),
+            e("span", t.text),
+          ])
+        )
       ),
     ]),
 
     SHOW_PRICING ? pricingSection() : null,
 
     // FAQ
-    e("section", { class: "ld-sec" }, [
+    e("section", { class: "ld-sec ld-rv" }, [
       e("h2", "שאלות נפוצות"),
       e(
         "div",
@@ -275,7 +338,7 @@ export function viewLanding() {
     ]),
 
     // Final CTA
-    e("section", { class: "ld-final" }, [
+    e("section", { class: "ld-final ld-rv" }, [
       e("h2", "רוצים את משמרת לעסק שלכם?"),
       e("p", "כתבו לנו ונחזור אליכם עם קישור לפתיחת עסק."),
       e("a", { class: "ld-btn ld-btn-main", href: mail }, "צרו קשר"),
