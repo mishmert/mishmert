@@ -25,6 +25,7 @@
 // ══════════════════════════════════════════════════════
 // Side-effect import: initializes Sentry if VITE_SENTRY_DSN is set at build.
 // Loaded first so a crash in any later module import still gets reported.
+import { viewLanding } from "./landing.js";
 import { needsOnboarding, viewOnboarding, viewSetupPending } from "./onboarding.js";
 import { ic, hasIcon, iconizeEmoji } from "./icons.js";
 import "./sentry.js";
@@ -229,6 +230,11 @@ export function render() {
 
   if (S.view === "loading") {
     app.appendChild(viewLoading());
+    return;
+  }
+  if (S.view === "landing") {
+    app.appendChild(viewLanding());
+    iconizeEmoji(app);
     return;
   }
   if (S.view === "login") {

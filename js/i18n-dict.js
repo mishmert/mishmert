@@ -2046,4 +2046,133 @@ export const DICT = {
   המשך: ["Continue", "Далее"],
   "חפיפת שעות": ["Overlapping hours", "Пересечение часов"],
   "מנוחה קצרה מדי": ["Rest too short", "Слишком короткий отдых"],
+  // landing page
+  "שיבוץ אוטומטי והוגן": ["Fair auto-scheduling", "Честный автоплан"],
+  "בלחיצה אחת: מאזן לילות, סופי שבוע ושעות בין העובדים, ומכבד חופשות, חסימות ומנוחה בין משמרות": [
+    "One click balances nights, weekends and hours across the team, and respects time off, constraints and rest between shifts",
+    "Одним нажатием распределяет ночи, выходные и часы и учитывает отпуска, ограничения и отдых между сменами",
+  ],
+  "העובדים מגישים מהנייד": ["Employees submit from their phone", "Сотрудники подают с телефона"],
+  "חסימות, חופשות, מילואים ומבחנים — העובד מגיש, המנהל מאשר, והסידור מתעדכן לבד": [
+    "Constraints, vacations, reserve duty and exams — the employee submits, the manager approves, the schedule updates itself",
+    "Ограничения, отпуска, сборы и экзамены — сотрудник подаёт, менеджер одобряет, расписание обновляется само",
+  ],
+  "חילופים בלי טלפונים": ["Swaps without phone calls", "Обмены без звонков"],
+  "עובד מבקש להחליף או למסור משמרת, העמית מאשר, המנהל מאשר — ובלי התנגשויות": [
+    "An employee asks to swap or hand over a shift, the colleague approves, the manager approves — no clashes",
+    "Сотрудник просит обмен, коллега и менеджер подтверждают — без конфликтов",
+  ],
+  "עמדות, מחלקות וסניפים": ["Stations, departments and branches", "Посты, отделы и филиалы"],
+  "לכל עמדה משמרות משלה. אפשר לתת לעמדה שם אחר שהעובדים רואים, כשהשם האמיתי רגיש": [
+    "Each station has its own shifts. Give employees a different station name when the real one is sensitive",
+    "У каждого поста свои смены. Сотрудникам можно показывать другое имя поста",
+  ],
+  "הרשאות לכל מנהל": ["Permissions per manager", "Права для каждого менеджера"],
+  "מנהל ראשי קובע מה כל מנהל יכול לעשות ובאילו עמדות. אימות דו-שלבי חובה למנהלים": [
+    "The main manager decides what each manager can do and where. Two-step verification is required for managers",
+    "Главный менеджер решает, что и где может каждый менеджер. Двухэтапная проверка обязательна",
+  ],
+  "עברית, English, Русский": ["Hebrew, English, Русский", "Иврит, English, Русский"],
+  "כל עובד בוחר את השפה שלו. עובד כאפליקציה בנייד, עם התראות ועם יומן": [
+    "Everyone picks their language. Works as a phone app, with notifications and calendar",
+    "Каждый выбирает свой язык. Работает как приложение, с уведомлениями и календарём",
+  ],
+  "פותחים עסק": ["Open your business", "Откройте бизнес"],
+  "אשף של כמה דקות: ימים, שעות, משמרות, עמדות וחוקים — מותאם לתחום שלכם": [
+    "A few-minute wizard: days, hours, shifts, stations and rules — tailored to your field",
+    "Мастер на несколько минут: дни, часы, смены, посты и правила — под вашу сферу",
+  ],
+  "מזמינים עובדים": ["Invite employees", "Пригласите сотрудников"],
+  "קישור הזמנה במייל. כל עובד נכנס, בוחר שפה ומגיש מתי הוא לא יכול": [
+    "An invite link by email. Each employee signs in, picks a language and submits when they can't work",
+    "Ссылка по почте. Сотрудник входит, выбирает язык и отмечает, когда не может",
+  ],
+  "מפרסמים סידור": ["Publish the schedule", "Опубликуйте расписание"],
+  "שיבוץ אוטומטי, תיקונים בגרירה, פרסום — וכולם מקבלים התראה": [
+    "Auto-schedule, tweak, publish — and everyone gets notified",
+    "Автоплан, правки, публикация — и все получают уведомление",
+  ],
+  "הפרדה מלאה בין עסקים ברמת מסד הנתונים": [
+    "Full separation between businesses at the database level",
+    "Полное разделение бизнесов на уровне базы данных",
+  ],
+  "אימות דו-שלבי חובה לכל מנהל": [
+    "Two-step verification required for every manager",
+    "Двухэтапная проверка для каждого менеджера",
+  ],
+  "יומן פעולות לכל שינוי": [
+    "An activity log for every change",
+    "Журнал действий для каждого изменения",
+  ],
+  "בדיקות אבטחה אוטומטיות כל שבוע": [
+    "Automated security tests every week",
+    "Еженедельные автоматические проверки безопасности",
+  ],
+  "זה מתאים לעסק שלי": ["Is it right for my business", "Подходит ли это моему бизнесу"],
+  "משמרת מתאימה לכל עסק שעובד במשמרות: אבטחה, מוקדים, בריאות, מסעדות, חנויות, מפעלים ומחסנים. האשף מתאים את המשמרות, הימים והחוקים לעסק שלכם":
+    [
+      "Mishmert fits any business that works in shifts: security, control rooms, health, restaurants, shops, factories and warehouses. The wizard adapts shifts, days and rules to you",
+      "Мишмерет подходит любому бизнесу со сменами: охрана, диспетчерские, медицина, рестораны, магазины, заводы, склады. Мастер подстроит смены, дни и правила",
+    ],
+  "העובדים צריכים להתקין משהו": [
+    "Do employees need to install anything",
+    "Нужно ли сотрудникам что-то устанавливать",
+  ],
+  "לא. נכנסים מהדפדפן בנייד או במחשב, ואפשר להוסיף למסך הבית כמו אפליקציה": [
+    "No. They sign in from the browser on phone or computer, and can add it to the home screen like an app",
+    "Нет. Вход из браузера на телефоне или компьютере, можно добавить на главный экран",
+  ],
+  "מי רואה את המידע של העסק": ["Who sees the business's data", "Кто видит данные бизнеса"],
+  "רק המשתמשים של העסק, לפי ההרשאות שלהם. לצוות משמרת אין מסך שמציג נתוני עסקים, והגישה הטכנית לתשתית מוגבלת לתחזוקה ואבטחה":
+    [
+      "Only the business's users, by their permissions. The Mishmert team has no screen showing business data; technical infrastructure access is limited to maintenance and security",
+      "Только пользователи бизнеса, по их правам. У команды нет экрана с данными бизнесов; технический доступ — только для обслуживания и безопасности",
+    ],
+  "איך מצטרפים": ["How do I join", "Как присоединиться"],
+  "כרגע ההצטרפות בהזמנה. כתבו לנו ונחזור אליכם עם קישור לפתיחת עסק": [
+    "Joining is by invitation for now. Write to us and we'll send you a link to open your business",
+    "Пока по приглашению. Напишите нам — пришлём ссылку для открытия бизнеса",
+  ],
+  "פתיחת עסק במשמרת": ["Opening a business on Mishmert", "Открытие бизнеса в Мишмерет"],
+  "סידור משמרות בלי כאב ראש": [
+    "Shift scheduling without the headache",
+    "Расписание смен без головной боли",
+  ],
+  "משמרת בונה את הסידור השבועי בשבילכם — הוגן, לפי החסימות והחוקים של העסק — והעובדים מגישים, מחליפים ומקבלים עדכונים מהנייד":
+    [
+      "Mishmert builds the weekly schedule for you — fair, following your constraints and rules — while employees submit, swap and get updates on their phone",
+      "Мишмерет составляет недельное расписание за вас — честно, по ограничениям и правилам, — а сотрудники подают, меняются и получают уведомления с телефона",
+    ],
+  "לפתיחת עסק": ["Open a business", "Открыть бизнес"],
+  "כבר יש לי חשבון": ["I already have an account", "У меня уже есть аккаунт"],
+  "עברית מלאה · בנייד ובמחשב · אימות דו-שלבי": [
+    "Hebrew, English, Russian · phone and desktop · two-step verification",
+    "Иврит, английский, русский · телефон и компьютер · 2FA",
+  ],
+  "כל מה שצריך כדי לנהל משמרות": [
+    "Everything you need to run shifts",
+    "Всё для управления сменами",
+  ],
+  "איך זה עובד": ["How it works", "Как это работает"],
+  "המידע של העסק נשאר של העסק": [
+    "Your business's data stays yours",
+    "Данные бизнеса остаются вашими",
+  ],
+  "כל עסק מבודד משאר העסקים. רק המשתמשים שלכם רואים את הנתונים, לפי ההרשאות שהגדרתם": [
+    "Each business is isolated from the others. Only your users see the data, by the permissions you set",
+    "Каждый бизнес изолирован. Данные видят только ваши пользователи по заданным правам",
+  ],
+  "שאלות נפוצות": ["FAQ", "Частые вопросы"],
+  "רוצים את משמרת לעסק שלכם": [
+    "Want Mishmert for your business",
+    "Хотите Мишмерет для вашего бизнеса",
+  ],
+  "כתבו לנו ונחזור אליכם עם קישור לפתיחת עסק": [
+    "Write to us and we'll send you a link to open your business",
+    "Напишите нам — пришлём ссылку для открытия бизнеса",
+  ],
+  "צרו קשר": ["Contact us", "Связаться"],
+  "מדיניות פרטיות": ["Privacy policy", "Политика конфиденциальности"],
+  "תנאי שימוש": ["Terms of use", "Условия использования"],
+  "לדף הבית": ["Home page", "На главную"],
 };

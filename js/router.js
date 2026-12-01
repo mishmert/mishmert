@@ -199,7 +199,9 @@ export async function checkAuth() {
     data: { session },
   } = await sb.auth.getSession();
   if (!session?.user) {
-    S.view = "login";
+    // A plain visit gets the public front page; any link with parameters
+    // (?goto=… from emails / push, etc.) goes straight to the login form.
+    S.view = window.location.search || window.location.hash ? "login" : "landing";
     render();
     return;
   }

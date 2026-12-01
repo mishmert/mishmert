@@ -64,6 +64,23 @@ export function viewLogin() {
   const isInvite = S.loginMode === "accept_invitation";
   const wrap = e("div", { class: "login-wrap" });
   const card = e("div", { class: "login-card" });
+  // Plain login (not an invite / registration link): a way back to the front page.
+  if (!isReg && !isInvite) {
+    wrap.appendChild(
+      e(
+        "button",
+        {
+          type: "button",
+          class: "login-back",
+          onclick: () => {
+            S.view = "landing";
+            render();
+          },
+        },
+        "→ לדף הבית"
+      )
+    );
+  }
 
   card.appendChild(
     div("logo-box", [

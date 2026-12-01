@@ -31,6 +31,7 @@ const STATIC_FILES = [
   "icon-512x512.png",
   "CNAME",
   "privacy.html",
+  "terms.html",
 ];
 
 function copyStatic() {
