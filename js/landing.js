@@ -11,6 +11,10 @@ import { ic } from "./icons.js";
 import { applyLang, cachedLang } from "./i18n.js";
 
 export const CONTACT_EMAIL = "hello@mishmert.com";
+// Public price list on the front page. Off until the prices in the `plans`
+// table are approved; turning it on needs no other change.
+const SHOW_PRICING = false;
+let _pubPlans = null;
 
 const FEATURES = [
   {
@@ -147,6 +151,44 @@ const toLogin = () => {
   window.scrollTo(0, 0);
 };
 
+function pricingSection() {
+  if (_pubPlans === null) {
+    _pubPlans = [];
+    import("./sb.js").then(({ sb }) =>
+      sb
+        .from("plans")
+        .select("code,name,max_employees,price_ils,sort_order,public")
+        .eq("public", true)
+        .order("sort_order")
+        .then(({ data }) => {
+          _pubPlans = data || [];
+          if (S.view === "landing") render();
+        })
+    );
+  }
+  if (!_pubPlans.length) return null;
+  return e("section", { class: "ld-sec" }, [
+    e("h2", "מחירים פשוטים, לפי גודל הצוות"),
+    e("p", { class: "ld-sub" }, "14 יום ניסיון חינם, בלי כרטיס אשראי. אפשר לעבור חבילה בכל עת."),
+    e(
+      "div",
+      { class: "ld-prices" },
+      _pubPlans.map((p) =>
+        e("div", { class: "ld-price" }, [
+          e("h3", p.name),
+          e("div", { class: "ld-price-n" }, p.price_ils != null ? "₪" + p.price_ils : "בהצעת מחיר"),
+          e("div", { class: "ld-price-s" }, p.price_ils != null ? "לחודש + מע״מ" : "\u00a0"),
+          e(
+            "div",
+            { class: "ld-price-l" },
+            p.max_employees != null ? "עד " + p.max_employees + " עובדים" : "ללא הגבלה"
+          ),
+        ])
+      )
+    ),
+  ]);
+}
+
 export function viewLanding() {
   const mail = "mailto:" + CONTACT_EMAIL + "?subject=" + encodeURIComponent("פתיחת עסק במשמרת");
   return e("div", { class: "ld" }, [
@@ -219,6 +261,8 @@ export function viewLanding() {
         TRUST.map((t) => e("div", { class: "ld-trust-i" }, [icn(t.icon, 18), e("span", t.text)]))
       ),
     ]),
+
+    SHOW_PRICING ? pricingSection() : null,
 
     // FAQ
     e("section", { class: "ld-sec" }, [

@@ -25,6 +25,7 @@
 // ══════════════════════════════════════════════════════
 // Side-effect import: initializes Sentry if VITE_SENTRY_DSN is set at build.
 // Loaded first so a crash in any later module import still gets reported.
+import { billingBanner, viewPlatform } from "./billing.js";
 import { viewLanding } from "./landing.js";
 import { needsOnboarding, viewOnboarding, viewSetupPending } from "./onboarding.js";
 import { ic, hasIcon, iconizeEmoji } from "./icons.js";
@@ -254,6 +255,8 @@ export function render() {
   } else {
     const appWrap = div("app");
     appWrap.appendChild(viewHeader());
+    const _bb = billingBanner();
+    if (_bb) appWrap.appendChild(_bb);
     // Prominent offline banner — makes it obvious why actions may be limited.
     if (!S._online) {
       const ageTxt =
@@ -326,6 +329,7 @@ export function render() {
     else if (S.view === "settings") main.appendChild(viewSettings());
     else if (S.view === "qualifications" && isManager()) main.appendChild(viewQualifications());
     else if (S.view === "analytics" && isManager()) main.appendChild(viewAnalytics());
+    else if (S.view === "platform" && S.profile?.is_super_admin) main.appendChild(viewPlatform());
 
     appWrap.appendChild(main);
     app.appendChild(appWrap);

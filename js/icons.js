@@ -611,6 +611,15 @@ const ICONS = {
     ["path", { d: "M10 14h4" }],
     ["path", { d: "M10 18h4" }],
   ],
+  "credit-card": [
+    ["rect", { width: "20", height: "14", x: "2", y: "5", rx: "2" }],
+    ["line", { x1: "2", x2: "22", y1: "10", y2: "10" }],
+  ],
+  globe: [
+    ["circle", { cx: "12", cy: "12", r: "10" }],
+    ["path", { d: "M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" }],
+    ["path", { d: "M2 12h20" }],
+  ],
 };
 
 /** Emoji used across the UI → Lucide icon name. */
@@ -693,6 +702,8 @@ const EMOJI = {
   "✨": "sparkles",
   "🛠": "wrench",
   "🏢": "building-2",
+  "💳": "credit-card",
+  "🌐": "globe",
   "🔍": "search",
   "👁": "eye",
   "📡": "radio-tower",

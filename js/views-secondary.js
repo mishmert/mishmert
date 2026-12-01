@@ -24,6 +24,7 @@
 
 import { shiftEditorCard } from "./shift-editor.js";
 import { managersCard } from "./managers-card.js";
+import { billingCard } from "./billing.js";
 import {
   blockOptionsFor,
   blockOptionsForDow,
@@ -1099,6 +1100,8 @@ export function viewSettings() {
 
   // Managers & permissions — the owner edits; other managers see their own.
   if (isManager()) wrap.appendChild(managersCard());
+  // Subscription (owner: plans; other managers: status).
+  if (isManager()) wrap.appendChild(billingCard());
 
   // Push notifications (personal — this device)
   const pushCard2 = div("card", [e("div", { class: "card-title" }, "🔔 התראות Push (למכשיר הזה)")]);

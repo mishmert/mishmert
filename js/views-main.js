@@ -29,6 +29,7 @@
 // ── HEADER ──
 "use strict";
 
+import { platformTab } from "./billing.js";
 import {
   STATIONS,
   shiftBaseLabel,
@@ -181,6 +182,7 @@ export function viewHeader() {
         { id: "analytics", icon: "📊", label: "אנליטיקה" },
         { id: "empview", icon: "👤", label: "עובד" },
         { id: "settings", icon: "⚙️", label: "הגדרות" },
+        ...platformTab(),
       ];
   const filteredTabs = filterNavByFeatures(tabs);
   return e("header", { class: "header" }, [
