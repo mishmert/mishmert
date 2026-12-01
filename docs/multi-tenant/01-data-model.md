@@ -100,7 +100,14 @@ CREATE TABLE shift_type_day_overrides (
 -- 3.5 שיבוץ לעמדה (nullable — עסק בלי עמדות ממשיך כרגיל)
 ALTER TABLE assignments ADD COLUMN station_id uuid REFERENCES stations(id);
 
--- 3.6 מנהלי עמדה
+-- 3.6 באילו עמדות עובד מורשה לעבוד (ריק = כל העמדות). השיבוץ האוטומטי בוחר רק מהן.
+CREATE TABLE employee_stations (
+  profile_id  uuid NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+  station_id  uuid NOT NULL REFERENCES stations(id) ON DELETE CASCADE,
+  PRIMARY KEY (profile_id, station_id)
+);
+
+-- 3.7 מנהלי עמדה
 CREATE TABLE station_managers (
   station_id  uuid NOT NULL REFERENCES stations(id) ON DELETE CASCADE,
   profile_id  uuid NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
@@ -184,6 +191,11 @@ CREATE TABLE station_managers (
 
 ---
 
-## 8. החלטות פתוחות
+## 8. החלטות (רז, 2026-12-01)
 
-ראה את השאלות ששאלתי בצ׳אט — התשובות ייכנסו לכאן.
+- **פרסום:** סידור אחד לכל העסק בשבוע, מחולק לפי עמדות. לא פרסום נפרד לכל עמדה.
+  ⇒ `schedules` נשאר שורה אחת לשבוע לעסק; העמדה יושבת על `assignments.station_id`.
+- **עובדים:** עובד יכול לעבוד בכמה עמדות. המנהל מסמן מורשה-ל (`employee_stations`);
+  ריק = כל העמדות.
+- **חסימות:** ברמת העסק, כמו היום ("לא יכול שני לילה" חל על כל העמדות).
+  ⇒ `availability_submissions.slots` לא משתנה.
