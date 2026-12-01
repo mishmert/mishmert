@@ -21,7 +21,7 @@ const FEATURES = [
   {
     icon: "zap",
     title: "שיבוץ אוטומטי והוגן",
-    text: "בלחיצה אחת: מאזן לילות, סופי שבוע ושעות בין העובדים, ומכבד חופשות, חסימות ומנוחה בין משמרות.",
+    text: "בלחיצה אחת: מאזן משמרות, סופי שבוע ושעות בין העובדים, ומכבד חופשות, חסימות ומנוחה בין משמרות.",
   },
   {
     icon: "smartphone",
@@ -53,7 +53,7 @@ const FEATURES = [
 const STEPS = [
   {
     n: "1",
-    title: "פותחים עסק",
+    title: "מגדירים את העסק",
     text: "אשף של כמה דקות: ימים, שעות, משמרות, עמדות וחוקים — מותאם לתחום שלכם.",
   },
   {
@@ -90,51 +90,168 @@ const FAQ = [
   },
   {
     q: "איך מצטרפים?",
-    a: "כרגע ההצטרפות בהזמנה. כתבו לנו ונחזור אליכם עם קישור לפתיחת עסק.",
+    a: "כתבו לנו ונחזור אליכם עם קישור הצטרפות אישי. 14 יום ניסיון חינם, בלי כרטיס אשראי.",
   },
 ];
 
 const icn = (name, size = 22) => e("span", { class: "ld-ic" }, ic(name, size));
 
-function mockSchedule() {
-  // A small, static illustration of the weekly grid (not real data).
+// Business types the hero cycles through — each with its own shifts, so the
+// page speaks to every kind of shift-based business, not only 24/7 ones.
+const INDUSTRIES = [
+  {
+    word: "למסעדות",
+    name: "מסעדות",
+    icon: "utensils",
+    rows: [
+      ["בוקר", "#F59E0B"],
+      ["צהריים", "#EF4444"],
+      ["ערב", "#8B5CF6"],
+    ],
+  },
+  {
+    word: "לחנויות",
+    name: "חנויות",
+    icon: "shopping-bag",
+    rows: [
+      ["פתיחה", "#10B981"],
+      ["סגירה", "#3B82F6"],
+    ],
+  },
+  {
+    word: "למרפאות",
+    name: "מרפאות",
+    icon: "hospital",
+    rows: [
+      ["בוקר", "#06B6D4"],
+      ["אחה״צ", "#8B5CF6"],
+    ],
+  },
+  {
+    word: "לבתי קפה",
+    name: "בתי קפה",
+    icon: "coffee",
+    rows: [
+      ["פתיחה", "#F59E0B"],
+      ["אמצע", "#EC4899"],
+      ["סגירה", "#6366F1"],
+    ],
+  },
+  {
+    word: "למוקדים",
+    name: "מוקדים",
+    icon: "headphones",
+    rows: [
+      ["בוקר", "#F59E0B"],
+      ["ערב", "#10B981"],
+      ["לילה", "#6366F1"],
+    ],
+  },
+  {
+    word: "למפעלים",
+    name: "מפעלים",
+    icon: "factory",
+    rows: [
+      ["משמרת א׳", "#3B82F6"],
+      ["משמרת ב׳", "#F97316"],
+    ],
+  },
+];
+const PEOPLE = ["דנה", "יוסי", "מאיה", "רון", "אבי", "נועה", "עמית"];
+const CYCLE_MS = 4800;
+let _ind = 0;
+
+function mockGrid(ind) {
   const days = ["א׳", "ב׳", "ג׳", "ד׳", "ה׳"];
-  const rows = [
-    { label: "בוקר", color: "#F59E0B", cells: ["דנה", "יוסי", "מאיה", "דנה", "רון"] },
-    { label: "ערב", color: "#10B981", cells: ["רון", "דנה", "אבי", "מאיה", "יוסי"] },
-    { label: "לילה", color: "#6366F1", cells: ["אבי", "רון", "יוסי", "אבי", "מאיה"] },
-  ];
-  // Loops: the grid empties, "auto-schedule" pulses, cells pop in one by one,
-  // "published" toast — pure CSS (styles.css .ld-mock*).
-  return e("div", { class: "ld-mock-wrap", "aria-hidden": "true" }, [
-    e("div", { class: "ld-mock" }, [
-      e("div", { class: "ld-mock-bar" }, [
-        e("span"),
-        e("span"),
-        e("span"),
-        e("b", { class: "ld-mock-auto" }, [ic("zap", 13), e("span", "שיבוץ אוטומטי")]),
-      ]),
-      e("div", { class: "ld-mock-grid" }, [
-        e("div"),
-        ...days.map((d) => e("div", { class: "ld-mock-day" }, d)),
-        ...rows.flatMap((r, ri) => [
-          e("div", { class: "ld-mock-lbl", style: "color:" + r.color }, r.label),
-          ...r.cells.map((c, ci) =>
-            e(
-              "div",
-              { class: "ld-mock-cell no-tr", style: "--mc:" + r.color + ";--i:" + (ci * 3 + ri) },
-              c
-            )
-          ),
-        ]),
-      ]),
-      e("div", { class: "ld-mock-toast" }, [ic("circle-check", 15), e("span", "הסידור פורסם")]),
+  const n = ind.rows.length;
+  return [
+    e("div"),
+    ...days.map((d) => e("div", { class: "ld-mock-day" }, d)),
+    ...ind.rows.flatMap(([label, color], ri) => [
+      e("div", { class: "ld-mock-lbl", style: "color:" + color }, label),
+      ...days.map((_, ci) =>
+        e(
+          "div",
+          { class: "ld-mock-cell no-tr", style: "--mc:" + color + ";--i:" + (ci * n + ri) },
+          PEOPLE[(ci * 2 + ri * 3 + _ind) % PEOPLE.length]
+        )
+      ),
     ]),
+  ];
+}
+
+// The hero: headline word + illustrated weekly grid, switching business type
+// every few seconds (cells pop in, "published", next business). One timer,
+// stopped once the page is gone; static under reduced motion.
+function heroRotator() {
+  const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  const word = e("span", { class: "ld-grad ld-word" }, INDUSTRIES[_ind].word);
+  const badgeIc = e("span", { class: "ld-mock-ind-ic" }, ic(INDUSTRIES[_ind].icon, 14));
+  const badgeTx = e("span", INDUSTRIES[_ind].name);
+  const grid = e("div", { class: "ld-mock-grid" }, mockGrid(INDUSTRIES[_ind]));
+  const mock = e("div", { class: "ld-mock go" }, [
+    e("div", { class: "ld-mock-bar" }, [
+      e("span"),
+      e("span"),
+      e("span"),
+      e("b", { class: "ld-mock-ind" }, [badgeIc, badgeTx]),
+      e("b", { class: "ld-mock-auto" }, [ic("zap", 13), e("span", "שיבוץ אוטומטי")]),
+    ]),
+    grid,
+    e("div", { class: "ld-mock-toast" }, [ic("circle-check", 15), e("span", "הסידור פורסם")]),
+  ]);
+  const show = (i) => {
+    _ind = i % INDUSTRIES.length;
+    const ind = INDUSTRIES[_ind];
+    word.textContent = ind.word;
+    badgeIc.replaceChildren(ic(ind.icon, 14));
+    badgeTx.textContent = ind.name;
+    grid.replaceChildren(...mockGrid(ind));
+    [mock, word].forEach((el) => el.classList.remove("go"));
+    void mock.offsetWidth; // restart the CSS animations
+    [mock, word].forEach((el) => el.classList.add("go"));
+  };
+  if (!reduce) {
+    const t = setInterval(() => {
+      if (!mock.isConnected) return clearInterval(t);
+      if (document.hidden) return;
+      show(_ind + 1);
+    }, CYCLE_MS);
+  }
+  const visual = e("div", { class: "ld-mock-wrap", "aria-hidden": "true" }, [
+    mock,
     e("div", { class: "ld-float ld-float-a" }, [
       ic("bell", 15),
       e("span", "דנה הגישה חסימות לשבוע הבא"),
     ]),
     e("div", { class: "ld-float ld-float-b" }, [ic("repeat", 15), e("span", "החילוף אושר")]),
+  ]);
+  return { word, visual };
+}
+
+function industriesSection() {
+  return e("section", { class: "ld-sec" }, [
+    e("h2", { class: "ld-rv" }, "מתאים לכל עסק שעובד במשמרות"),
+    e(
+      "p",
+      { class: "ld-sub ld-rv" },
+      "המשמרות, השעות, הימים והחוקים — הכל מוגדר לפי העסק שלכם. בלי לילות? בלי סופ״ש? אין בעיה."
+    ),
+    e(
+      "div",
+      { class: "ld-inds" },
+      INDUSTRIES.map((ind, i) =>
+        e("div", { class: "ld-ind ld-rv", style: "--d:" + i * 70 + "ms" }, [
+          icn(ind.icon, 20),
+          e("b", ind.name),
+          e(
+            "div",
+            { class: "ld-ind-sh" },
+            ind.rows.map(([l, c]) => e("span", { style: "--mc:" + c }, l))
+          ),
+        ])
+      )
+    ),
   ]);
 }
 
@@ -238,7 +355,8 @@ export function viewLanding() {
 }
 
 function landingPage() {
-  const mail = "mailto:" + CONTACT_EMAIL + "?subject=" + encodeURIComponent("פתיחת עסק במשמרת");
+  const mail = "mailto:" + CONTACT_EMAIL + "?subject=" + encodeURIComponent("הצטרפות למשמרת");
+  const hero = heroRotator();
   return e("div", { class: "ld" }, [
     e("div", { class: "ld-blobs", "aria-hidden": "true" }, [e("i"), e("i"), e("i")]),
     // Top bar
@@ -253,14 +371,14 @@ function landingPage() {
     // Hero
     e("section", { class: "ld-hero" }, [
       e("div", { class: "ld-hero-txt" }, [
-        e("h1", [e("span", "סידור משמרות"), " ", e("span", { class: "ld-grad" }, "בלי כאב ראש")]),
+        e("h1", [e("span", "סידור משמרות"), e("br"), hero.word]),
         e(
           "p",
           { class: "ld-lead" },
-          "משמרת בונה את הסידור השבועי בשבילכם — הוגן, לפי החסימות והחוקים של העסק — והעובדים מגישים, מחליפים ומקבלים עדכונים מהנייד."
+          "בלי כאב ראש: משמרת בונה את הסידור השבועי בשבילכם — הוגן, לפי החסימות והחוקים של העסק — והעובדים מגישים, מחליפים ומקבלים עדכונים מהנייד."
         ),
         e("div", { class: "ld-cta" }, [
-          e("a", { class: "ld-btn ld-btn-main", href: mail }, "לפתיחת עסק"),
+          e("a", { class: "ld-btn ld-btn-main", href: mail }, "התחילו בחינם"),
           e("button", { type: "button", class: "ld-btn ld-btn-ghost", onclick: toDemo }, [
             ic("play", 16),
             e("span", "צפו בהדגמה"),
@@ -268,10 +386,12 @@ function landingPage() {
         ]),
         e("div", { class: "ld-note" }, "עברית מלאה · בנייד ובמחשב · אימות דו-שלבי"),
       ]),
-      mockSchedule(),
+      hero.visual,
     ]),
 
     demoSection(),
+
+    industriesSection(),
 
     // Features
     e("section", { class: "ld-sec" }, [
@@ -340,8 +460,8 @@ function landingPage() {
     // Final CTA
     e("section", { class: "ld-final ld-rv" }, [
       e("h2", "רוצים את משמרת לעסק שלכם?"),
-      e("p", "כתבו לנו ונחזור אליכם עם קישור לפתיחת עסק."),
-      e("a", { class: "ld-btn ld-btn-main", href: mail }, "צרו קשר"),
+      e("p", "14 יום ניסיון חינם. כתבו לנו ונשלח לכם קישור הצטרפות."),
+      e("a", { class: "ld-btn ld-btn-main", href: mail }, "התחילו בחינם"),
     ]),
 
     e("footer", { class: "ld-foot" }, [

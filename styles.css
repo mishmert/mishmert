@@ -5511,7 +5511,9 @@ svg.ei.lu-triangle-alert {
   padding: 4px 9px;
   white-space: nowrap;
   flex: none;
-  animation: ldAuto 9s ease-in-out infinite;
+}
+.ld-mock.go .ld-mock-auto {
+  animation: ldAuto 4.8s ease-in-out both;
 }
 @keyframes ldAuto {
   0%,
@@ -5526,22 +5528,22 @@ svg.ei.lu-triangle-alert {
     box-shadow: 0 0 0 8px rgba(99, 102, 241, 0.35);
   }
 }
-.ld-mock-cell {
-  animation: ldCell 9s infinite both;
-  animation-delay: calc(var(--i) * 70ms);
+.ld-mock.go .ld-mock-cell {
+  animation: ldCell 4.8s both;
+  animation-delay: calc(var(--i) * 40ms);
 }
 @keyframes ldCell {
   0%,
-  12% {
+  10% {
     opacity: 0;
     transform: scale(0.6);
   }
   17%,
-  86% {
+  80% {
     opacity: 1;
     transform: scale(1);
   }
-  92%,
+  86%,
   100% {
     opacity: 0;
     transform: scale(0.85);
@@ -5562,20 +5564,23 @@ svg.ei.lu-triangle-alert {
   padding: 7px 12px;
   border-radius: 10px;
   white-space: nowrap;
-  animation: ldToast 9s infinite both;
+  opacity: 0;
+}
+.ld-mock.go .ld-mock-toast {
+  animation: ldToast 4.8s both;
 }
 @keyframes ldToast {
   0%,
-  42% {
+  38% {
     opacity: 0;
     transform: translate(-50%, 14px);
   }
-  48%,
-  80% {
+  44%,
+  76% {
     opacity: 1;
     transform: translate(-50%, 0);
   }
-  86%,
+  82%,
   100% {
     opacity: 0;
     transform: translate(-50%, 14px);
@@ -5583,6 +5588,8 @@ svg.ei.lu-triangle-alert {
 }
 .ld-mock-grid {
   padding-bottom: 54px;
+  min-height: 236px;
+  align-content: start;
 }
 .ld-float {
   position: absolute;
@@ -5605,12 +5612,12 @@ svg.ei.lu-triangle-alert {
   color: #93c5fd;
 }
 .ld-float-a {
-  top: -20px;
-  right: 18px;
+  bottom: -18px;
+  right: -14px;
 }
 .ld-float-b {
-  bottom: -16px;
-  right: -14px;
+  top: 46%;
+  left: -34px;
   animation-delay: -3s;
 }
 .ld-float-b svg {
@@ -6419,11 +6426,10 @@ svg.ei.lu-triangle-alert {
     animation: none;
   }
   .ld-float-a {
-    right: 8px;
-    top: -22px;
+    right: 6px;
   }
   .ld-float-b {
-    right: 4px;
+    left: -4px;
   }
   .dm-screen {
     height: 460px;
@@ -6844,5 +6850,107 @@ svg.ei.lu-triangle-alert {
   .pl-li-act {
     width: 100%;
     justify-content: flex-end;
+  }
+}
+
+/* hero: business-type rotator */
+.ld-word {
+  display: inline-block;
+}
+.ld-word.go {
+  animation:
+    ldGrad 8s linear infinite,
+    ldWord 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+@keyframes ldWord {
+  from {
+    opacity: 0;
+    transform: translateY(0.35em);
+    filter: blur(6px);
+  }
+}
+.ld-mock-ind {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-inline-start: 6px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #cbd5e1;
+  background: rgba(148, 163, 184, 0.12);
+  border: 1px solid #334155;
+  border-radius: 8px;
+  padding: 3px 8px;
+  white-space: nowrap;
+}
+.ld-mock.go .ld-mock-ind {
+  animation: ldWord 0.5s both;
+}
+.ld-mock-ind-ic {
+  display: inline-flex;
+  color: #93c5fd;
+}
+.ld-mock-lbl {
+  white-space: nowrap;
+}
+.ld-mock-grid {
+  grid-template-columns: 64px repeat(5, 1fr);
+}
+
+/* industries */
+.ld-inds {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 12px;
+}
+.ld-ind {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+  background: rgba(17, 24, 39, 0.7);
+  border: 1px solid #1f2937;
+  border-radius: 16px;
+  padding: 18px 10px;
+  transition:
+    transform 0.25s,
+    border-color 0.25s;
+}
+.ld-ind:hover {
+  transform: translateY(-5px);
+  border-color: #6366f1;
+}
+.ld.rv-on .ld-ind.ld-rv.in:hover {
+  transform: translateY(-5px);
+}
+.ld-ind b {
+  color: #fff;
+  font-size: 15px;
+}
+.ld-ind-sh {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+}
+.ld-ind-sh span {
+  font-size: 11px;
+  font-weight: 700;
+  color: #e2e8f0;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: rgba(148, 163, 184, 0.12);
+  background: color-mix(in srgb, var(--mc) 18%, transparent);
+  border: 1px solid color-mix(in srgb, var(--mc) 40%, transparent);
+}
+@media (max-width: 860px) {
+  .ld-inds {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ld-mock-toast {
+    animation: none !important;
   }
 }

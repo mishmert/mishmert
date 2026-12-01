@@ -25,7 +25,7 @@ const DAY = 86400000;
 const TABS = [
   ["overview", "chart-column", "סקירה"],
   ["businesses", "building-2", "עסקים"],
-  ["invites", "mail", "פתיחת עסק"],
+  ["invites", "mail", "הזמנת עסקים"],
   ["activity", "history", "פעילות"],
 ];
 

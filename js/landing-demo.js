@@ -21,8 +21,8 @@ const SCENES = [
 const NAMES = ["דנה", "יוסי", "מאיה", "רון", "אבי"];
 const ROWS = [
   { label: "בוקר", color: "#F59E0B" },
-  { label: "ערב", color: "#10B981" },
-  { label: "לילה", color: "#6366F1" },
+  { label: "צהריים", color: "#10B981" },
+  { label: "ערב", color: "#8B5CF6" },
 ];
 const DAYS = ["א׳", "ב׳", "ג׳", "ד׳", "ה׳"];
 
@@ -99,7 +99,7 @@ function sceneAuto() {
       ),
       e("div", { class: "dm-badges" }, [
         e("span", { class: "dm-badge" }, [ic("circle-check", 13), e("span", "כל החסימות נשמרו")]),
-        e("span", { class: "dm-badge" }, [ic("scale", 13), e("span", "לילות מחולקים בהוגנות")]),
+        e("span", { class: "dm-badge" }, [ic("scale", 13), e("span", "שעות מחולקות בהוגנות")]),
       ]),
     ]),
     cursor(),
@@ -126,7 +126,7 @@ function sceneSwap() {
       e("div", { class: "dm-req-h" }, [ic("repeat", 16), e("span", "בקשת חילוף")]),
       e("div", { class: "dm-req-t" }, [
         e("b", { class: "no-tr" }, "יוסי"),
-        e("span", " מבקש להחליף את הלילה ביום ג׳ עם "),
+        e("span", " מבקש להחליף את הערב ביום ג׳ עם "),
         e("b", { class: "no-tr" }, "רון"),
       ]),
       e("div", { class: "dm-req-btns" }, [
@@ -154,14 +154,14 @@ function scenePublish() {
         e("img", { src: "logo-favicon.png", alt: "", width: "26", height: "26" }),
         e("div", [
           e("div", { class: "dm-push-t" }, "הסידור לשבוע הבא פורסם"),
-          e("div", { class: "dm-push-s" }, "המשמרת הבאה שלך: ראשון, בוקר 07:00"),
+          e("div", { class: "dm-push-s" }, "המשמרת הבאה שלך: ראשון, בוקר 08:00"),
         ]),
       ]),
       e("div", { class: "dm-push dm-push2" }, [
         e("img", { src: "logo-favicon.png", alt: "", width: "26", height: "26" }),
         e("div", [
           e("div", { class: "dm-push-t" }, "החילוף שלך אושר"),
-          e("div", { class: "dm-push-s" }, "יום שלישי, לילה"),
+          e("div", { class: "dm-push-s" }, "יום שלישי, ערב"),
         ]),
       ]),
     ]),
