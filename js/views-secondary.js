@@ -1726,6 +1726,10 @@ export function viewSettings() {
       style: "margin-bottom:8px;width:100%",
     })
   );
+  const langCard = languageCard();
+  langCard.dataset.settingsCat = "general";
+  wrap.appendChild(langCard);
+
   dangerCard.dataset.settingsCat = "account";
   wrap.appendChild(dangerCard);
 
@@ -1737,7 +1741,7 @@ export function viewSettings() {
 // their title. Cards stay in the DOM (only hidden) because some save buttons
 // read inputs from sibling cards via querySelector.
 const SETTINGS_TABS = [
-  { id: "shifts", label: "🕐 משמרות", match: /שעות|משמרות רלוונטיות|כמות עובדים/ },
+  { id: "shifts", label: "🕐 משמרות ושעות", match: /שעות|משמרות רלוונטיות|כמות עובדים/ },
   { id: "subs", label: "⏰ הגשות והתראות", match: /דדליין|תזכורת|התראות|מי מקבל/ },
   { id: "quals", label: "🎯 כשירות ותגיות", match: /כשירות|מערכות|תגיות/ },
   { id: "account", label: "🔐 חשבון ואבטחה", match: /אבטחה|2FA|סיסמה|בעלות|מסוכן/ },
@@ -1883,6 +1887,49 @@ function absenceList(list) {
     out.appendChild(section("📌 קרובות וממתינות", active.length + " בקשות", active));
   if (past.length) out.appendChild(section("🕘 היסטוריה", past.length + " בקשות", past));
   return out;
+}
+
+// Language picker (Hebrew / English / Russian), shared by the employee and the
+// business settings pages. Saved to the signed-in user's profiles.lang; the
+// labels are .no-tr so each language name stays in its own script.
+function languageCard() {
+  const cur = ["he", "en", "ru"].includes(S.profile?.lang) ? S.profile.lang : "he";
+  const sel = e(
+    "select",
+    {
+      class: "fi no-tr",
+      style: "max-width:240px",
+      onchange: async (ev) => {
+        const lang = ["he", "en", "ru"].includes(ev.target.value) ? ev.target.value : "he";
+        const { error } = await sb.from("profiles").update({ lang }).eq("id", S.user.id);
+        if (error) {
+          toast(friendlyError(error), "err");
+          ev.target.value = cur;
+          return;
+        }
+        S.profile.lang = lang;
+        const inList = S.employees.find((x) => x.id === S.user.id);
+        if (inList) inList.lang = lang;
+        render();
+        toast({ he: "השפה: עברית ✓", en: "Language: English ✓", ru: "Язык: русский ✓" }[lang]);
+      },
+    },
+    [
+      e("option", { value: "he" }, "עברית"),
+      e("option", { value: "en" }, "English"),
+      e("option", { value: "ru" }, "Русский"),
+    ]
+  );
+  sel.value = cur;
+  return div("card", [
+    e("div", { class: "card-title no-tr" }, "🌐 שפה · Language · Язык"),
+    e(
+      "div",
+      { class: "no-tr", style: "font-size:12.5px;color:var(--c-text2);margin-bottom:10px" },
+      "עברית · English · Русский"
+    ),
+    sel,
+  ]);
 }
 
 export function viewEmpVacations(hideTitle) {
@@ -2407,44 +2454,8 @@ export function viewEmpSettings() {
   );
 
   // UI language (js/i18n.js). Only for the signed-in user's own profile — not
-  // while a manager previews an employee. Saved to profiles.lang.
-  if (S.profile && getActiveProfile()?.id === S.user?.id) {
-    const cur = S.profile.lang === "ru" ? "ru" : "he";
-    const sel = e(
-      "select",
-      {
-        class: "fi no-tr",
-        style: "max-width:220px",
-        onchange: async (ev) => {
-          const lang = ev.target.value === "ru" ? "ru" : "he";
-          const { error } = await sb.from("profiles").update({ lang }).eq("id", S.user.id);
-          if (error) {
-            toast(friendlyError(error), "err");
-            ev.target.value = cur;
-            return;
-          }
-          S.profile.lang = lang;
-          const inList = S.employees.find((x) => x.id === S.user.id);
-          if (inList) inList.lang = lang;
-          render();
-          toast(lang === "ru" ? "Язык: русский ✓" : "השפה: עברית ✓");
-        },
-      },
-      [e("option", { value: "he" }, "עברית"), e("option", { value: "ru" }, "Русский")]
-    );
-    sel.value = cur;
-    wrap.appendChild(
-      div("card", [
-        e("div", { class: "card-title no-tr" }, "🌐 שפה · Язык"),
-        e(
-          "div",
-          { class: "no-tr", style: "font-size:12.5px;color:var(--c-text2);margin-bottom:10px" },
-          "שפת התצוגה במכשירים שלך · Язык интерфейса на ваших устройствах"
-        ),
-        sel,
-      ])
-    );
-  }
+  // while a manager previews an employee.
+  if (S.profile && getActiveProfile()?.id === S.user?.id) wrap.appendChild(languageCard());
 
   // Calendar reminder before each shift. When the final schedule is published an
   // .ics file is attached to the email; this picks whether / how early the device

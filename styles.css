@@ -4203,7 +4203,8 @@ svg.ei.lu-triangle-alert {
 :root[dir="ltr"] .toast {
   direction: ltr;
 }
-:root[lang="ru"] body {
+:root[lang="ru"] body,
+:root[lang="en"] body {
   font-family: "Heebo", "Segoe UI", Roboto, "Helvetica Neue", Arial, system-ui, sans-serif;
 }
 :root[dir="ltr"] select.fi {

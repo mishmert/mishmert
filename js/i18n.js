@@ -1,31 +1,35 @@
 "use strict";
 
-// i18n.js — UI language for employee screens (Hebrew default, Russian option).
+// i18n.js — UI language (Hebrew default; English and Russian options).
 //
 // The views build Hebrew strings inline all over the code, so instead of
 // threading t() through ~600 call sites this translates the rendered DOM: a
 // MutationObserver on <body> rewrites Hebrew text nodes (and placeholder /
-// title / aria-label) through the RU dictionary whenever the language is "ru".
+// title / aria-label) through DICT whenever the language isn't Hebrew.
 // That also covers toasts and confirm dialogs that are appended outside
 // render(). Order: exact match on the trimmed text → same with ׳/' normalised →
 // phrase-by-phrase replacement for strings with dynamic parts ("3 משמרות").
 // Anything not in the dictionary stays Hebrew. Elements under .no-tr are skipped.
 //
-// The choice lives in profiles.lang (per employee, follows them across devices)
+// The choice lives in profiles.lang (per user, follows them across devices)
 // and is cached in localStorage so the login screen can use it before the
-// profile loads. Russian switches the document to dir="ltr".
+// profile loads. English and Russian switch the document to dir="ltr".
 
-import { RU } from "./i18n-ru.js";
+import { DICT } from "./i18n-dict.js";
 import { S } from "./state.js";
 
 const KEY = "mishmert-lang";
 const HEB = /[א-ת]/;
 const PREFIX_LETTERS = "לבמהשוכ";
 
-/** @returns {"he"|"ru"} */
+export const LANGS = ["he", "en", "ru"];
+const COL = { en: 0, ru: 1 }; // column in DICT values
+const valid = (l) => (LANGS.includes(l) ? l : "he");
+
+/** @returns {"he"|"en"|"ru"} */
 export function cachedLang() {
   try {
-    return localStorage.getItem(KEY) === "ru" ? "ru" : "he";
+    return /** @type {any} */ (valid(localStorage.getItem(KEY)));
   } catch (_) {
     return "he";
   }
@@ -38,28 +42,40 @@ const lastSet = new WeakMap();
 
 // Exact lookup with ׳ (geresh) / ' and ״ / " folded together.
 const norm = (s) => s.replace(/'/g, "׳").replace(/"/g, "״").replace(/\s+/g, " ");
-const EXACT = new Map();
-for (const [k, v] of Object.entries(RU)) EXACT.set(norm(k), v);
+// Built per language on first use.
+let EXACT = new Map();
+let PHRASE_RE = /$^/;
+let PHRASE_MAP = new Map();
+let builtFor = "";
 
-// Phrase fallback: longest first; keys of one Hebrew letter are too ambiguous.
-const PHRASES = Object.keys(RU)
-  .map((k) => k.trim())
-  .filter((k) => (k.match(/[א-ת]/g) || []).length >= 2)
-  .sort((a, b) => b.length - a.length);
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-// No lookbehind (Safari 14 target): capture the preceding char instead.
-// A key ending in a lone prefix letter ("בקשה להצטרף ל") may run straight into
-// the next word, so it needs no right-hand boundary.
-const PHRASE_RE = new RegExp(
-  "(^|[^\\u05D0-\\u05EA])(" +
-    PHRASES.map((k) => {
-      const lone = new RegExp("(^|\\s)[" + PREFIX_LETTERS + "]$").test(k);
-      return esc(k) + (lone ? "" : "(?![\\u05D0-\\u05EA])");
-    }).join("|") +
-    ")",
-  "g"
-);
-const PHRASE_MAP = new Map(PHRASES.map((k) => [k, RU[k]]));
+function build(lang) {
+  if (builtFor === lang) return;
+  builtFor = lang;
+  const col = COL[lang];
+  EXACT = new Map();
+  for (const [k, v] of Object.entries(DICT)) EXACT.set(norm(k), v[col]);
+  // Phrase fallback: longest first; keys of one Hebrew letter are too ambiguous.
+  const phrases = Object.keys(DICT)
+    .map((k) => k.trim())
+    .filter((k) => (k.match(/[\u05D0-\u05EA]/g) || []).length >= 2)
+    .sort((a, b) => b.length - a.length);
+  // No lookbehind (Safari 14 target): capture the preceding char instead.
+  // A key ending in a lone prefix letter ("בקשה להצטרף ל") may run straight
+  // into the next word, so it needs no right-hand boundary.
+  PHRASE_RE = new RegExp(
+    "(^|[^\\u05D0-\\u05EA])(" +
+      phrases
+        .map((k) => {
+          const lone = new RegExp("(^|\\s)[" + PREFIX_LETTERS + "]$").test(k);
+          return esc(k) + (lone ? "" : "(?![\\u05D0-\\u05EA])");
+        })
+        .join("|") +
+      ")",
+    "g"
+  );
+  PHRASE_MAP = new Map(phrases.map((k) => [k, DICT[k][col]]));
+}
 
 // People's names are never translated ("שני" is a name and also "Monday").
 let _namesFor = null;
@@ -84,11 +100,13 @@ const flipArrows = (s) => s.replace(/[←→]/g, (c) => (c === "←" ? "→" : "
 
 /** @param {string} text */
 export function translateText(text) {
-  if (!text || !HEB.test(text)) return text;
+  if (!text || !HEB.test(text) || current === "he") return text;
+  build(current);
   // Units glued to numbers: "8 ש׳" / "8 ש'" (hours), "44 דק׳" (minutes).
+  const U = current === "ru" ? ["ч", "мин"] : ["h", "min"];
   text = text
-    .replace(/(\d)\s*ש['׳](?![\u05D0-\u05EA])/g, "$1 ч")
-    .replace(/(\d)\s*דק['׳](?![\u05D0-\u05EA])/g, "$1 мин");
+    .replace(/(\d)\s*ש['׳](?![\u05D0-\u05EA])/g, "$1 " + U[0])
+    .replace(/(\d)\s*דק['׳](?![\u05D0-\u05EA])/g, "$1 " + U[1]);
   if (!HEB.test(text)) return text;
   const nm = names();
   if (nm.has(text.trim())) return text;
@@ -157,7 +175,7 @@ function translateEl(el) {
 
 /** Translate a subtree in place. */
 export function translateTree(root) {
-  if (current !== "ru" || !root) return;
+  if (current === "he" || !root) return;
   if (root.nodeType === 3) return translateTextNode(root);
   if (root.nodeType !== 1 && root.nodeType !== 11) return;
   if (root.nodeType === 1) translateEl(root);
@@ -191,19 +209,19 @@ function startObserver() {
 
 /**
  * Apply a language to the whole document. Idempotent; call freely.
- * @param {"he"|"ru"} lang
+ * @param {string} lang  "he" | "en" | "ru"
  */
 export function applyLang(lang) {
-  const next = lang === "ru" ? "ru" : "he";
+  const next = valid(lang);
   if (next === current) return false;
   current = next;
   try {
     localStorage.setItem(KEY, next);
   } catch (_) {}
   const root = document.documentElement;
-  root.lang = next === "ru" ? "ru" : "he";
-  root.dir = next === "ru" ? "ltr" : "rtl";
-  if (next === "ru") {
+  root.lang = next;
+  root.dir = next === "he" ? "rtl" : "ltr";
+  if (next !== "he") {
     startObserver();
     translateTree(document.body);
   } else if (observer) {
