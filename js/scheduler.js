@@ -39,6 +39,7 @@ import {
   kindOf,
   shiftGroups,
   targetFor,
+  defaultMaxShifts,
   empCanWork,
   weekendDays,
   writableShift,
@@ -232,7 +233,10 @@ export async function runSmartSchedule() {
   // "most people should hit 5" AND "person X should hit fewer".
   const perEmpIdeal = {};
   schedulableEmployees().forEach((emp) => {
-    perEmpIdeal[emp.id] = Math.min(5, emp.max_shifts_per_week || 5);
+    perEmpIdeal[emp.id] = Math.min(
+      defaultMaxShifts(),
+      emp.max_shifts_per_week || defaultMaxShifts()
+    );
   });
   // Fallback ideal for old code paths that don't have an emp — average of all targets.
   const idealShifts = Math.round(
@@ -335,7 +339,7 @@ export async function runSmartSchedule() {
         : [];
       if (lockedEmpIds.includes(emp.id)) return;
       if (newSched[dateStr][fixedShiftForToday].includes(emp.id)) return;
-      const empMax = emp.max_shifts_per_week || 5;
+      const empMax = emp.max_shifts_per_week || defaultMaxShifts();
       if ((totalCount[emp.id] || 0) >= empMax) return;
       // No double shift same day
       const hasOtherShiftToday = dayShiftIds.some(
@@ -483,7 +487,7 @@ export async function runSmartSchedule() {
   const underAssigned = schedulableEmployees().filter((emp) => {
     const count = totalCount[emp.id] || 0;
     const myIdeal = perEmpIdeal[emp.id] || idealShifts;
-    return count < myIdeal - 1 && count < (emp.max_shifts_per_week || 5);
+    return count < myIdeal - 1 && count < (emp.max_shifts_per_week || defaultMaxShifts());
   });
 
   // The top-up slot: the business's evening shift (SOC: צהריים). A business
@@ -523,7 +527,7 @@ export async function runSmartSchedule() {
     for (const emp of underAssigned) {
       const myIdeal = perEmpIdeal[emp.id] || idealShifts;
       // Respect this employee's hard max separately from the ideal.
-      const myMax = emp.max_shifts_per_week || 5;
+      const myMax = emp.max_shifts_per_week || defaultMaxShifts();
       for (const dateObj of weekdayDates) {
         if ((totalCount[emp.id] || 0) >= myIdeal) break;
         if ((totalCount[emp.id] || 0) >= myMax) break;

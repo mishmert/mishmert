@@ -25,6 +25,7 @@
 // ══════════════════════════════════════════════════════
 // Side-effect import: initializes Sentry if VITE_SENTRY_DSN is set at build.
 // Loaded first so a crash in any later module import still gets reported.
+import { needsOnboarding, viewOnboarding, viewSetupPending } from "./onboarding.js";
 import { ic, hasIcon, iconizeEmoji } from "./icons.js";
 import "./sentry.js";
 import "./theme.js";
@@ -238,6 +239,12 @@ export function render() {
     app.appendChild(viewMfaChallenge());
   } else if (S.view === "password_reset") {
     app.appendChild(viewPasswordReset());
+  } else if (S.business && S.business.onboarded_at === null && S.profile) {
+    // New business, setup not finished yet: the owner gets the wizard, everyone
+    // else a short "almost ready" screen. (undefined = old cached row → skip.)
+    app.appendChild(needsOnboarding() ? viewOnboarding() : viewSetupPending());
+    iconizeEmoji(app);
+    return;
   } else {
     const appWrap = div("app");
     appWrap.appendChild(viewHeader());

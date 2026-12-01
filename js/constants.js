@@ -10,7 +10,15 @@
 "use strict";
 
 import { getBlockingVacation } from "./actions.js";
-import { empCanWork, groupOf, kindOf, shiftGroups } from "./shift-config.js";
+import {
+  defaultMaxShifts,
+  empCanWork,
+  groupOf,
+  kindOf,
+  minRestHours as minRestHoursRule,
+  oneShiftPerDay,
+  shiftGroups,
+} from "./shift-config.js";
 export const DAYS = ["ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת"];
 export const SHIFTS = [
   { id: "morning", label: "בוקר", start: "07:00", end: "15:00", color: "#F59E0B" },
@@ -138,7 +146,7 @@ export const RULES = {
     name: "מקסימום משמרות",
     enabled: true,
     check: (ctx) => {
-      const max = ctx.emp.max_shifts_per_week || 5;
+      const max = ctx.emp.max_shifts_per_week || defaultMaxShifts();
       if ((ctx.totalCount[ctx.emp.id] || 0) >= max)
         return { blocked: true, reason: "מקסימום הגיע" };
       return null;
@@ -148,11 +156,32 @@ export const RULES = {
     name: "כבר עובד היום",
     enabled: true,
     check: (ctx) => {
-      const works = SHIFTS.some(
+      const others = SHIFTS.filter(
         (s) =>
           s.id !== ctx.shiftId && (ctx.newSched[ctx.dateStr]?.[s.id] || []).includes(ctx.emp.id)
       );
-      return works ? { blocked: true, reason: "כבר עובד היום" } : null;
+      if (!others.length) return null;
+      if (oneShiftPerDay()) return { blocked: true, reason: "כבר עובד היום" };
+      // Double shifts allowed: only block when the hours actually overlap.
+      const defs = getShiftsForDate(ctx.dateStr);
+      const span = (id) => {
+        const d = defs.find((x) => x.id === id) || SHIFTS.find((x) => x.id === id);
+        if (!d) return null;
+        const [sh, sm] = d.start.split(":").map(Number);
+        const [eh, em] = d.end.split(":").map(Number);
+        const a = sh * 60 + sm;
+        let b = eh * 60 + em;
+        if (b <= a) b += 1440;
+        return [a, b];
+      };
+      const me = span(ctx.shiftId);
+      const clash =
+        me &&
+        others.some((o) => {
+          const x = span(o.id);
+          return x && me[0] < x[1] && x[0] < me[1];
+        });
+      return clash ? { blocked: true, reason: "חפיפת שעות" } : null;
     },
   },
   blockedShift: {
@@ -353,9 +382,10 @@ export const RULES = {
       // 7-11 hours: strong penalty (technically legal but exhausting)
       // 11-16 hours: mild penalty
       // 16+ hours: no penalty
-      if (minRestHours < 7) return { blocked: true, reason: "פחות מ-7 שעות מנוחה" };
-      if (minRestHours < 11) return { score: -60 };
-      if (minRestHours < 16) return { score: -20 };
+      const minRest = minRestHoursRule();
+      if (minRestHours < minRest) return { blocked: true, reason: "מנוחה קצרה מדי" };
+      if (minRestHours < minRest + 4) return { score: -60 };
+      if (minRestHours < minRest + 9) return { score: -20 };
       return { score: 0 };
     },
   },

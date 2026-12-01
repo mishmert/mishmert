@@ -78,6 +78,14 @@ const LEGACY_KIND = {
 };
 const LEGACY_GROUP = { morning2: "morning" };
 
+// Business rules (businesses.rules). Defaults = what the engine always did.
+export const bizRule = (k, def) => {
+  const v = _biz?.rules?.[k];
+  return v === undefined || v === null ? def : v;
+};
+export const minRestHours = () => +bizRule("min_rest_hours", 7) || 0;
+export const oneShiftPerDay = () => bizRule("one_shift_per_day", true) !== false;
+export const defaultMaxShifts = () => +bizRule("max_shifts_per_week", 5) || 5;
 export const weekendDays = () => _biz?.weekend_days || [5, 6];
 export const isWeekendDow = (dow) => weekendDays().includes(dow);
 export const workDays = () => _biz?.work_days || [0, 1, 2, 3, 4, 5, 6];
