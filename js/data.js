@@ -42,6 +42,7 @@ import {
   getShiftsForDate,
 } from "./constants.js";
 import { applyDeepLink } from "./router.js";
+import { loadShiftConfig, restoreShiftConfigFromCache } from "./shift-config.js";
 import { preloadAuthenticatedViews } from "./view-registry.js";
 import { isManager } from "./roles.js";
 import { _deepLinkUrl } from "./email.js";
@@ -102,6 +103,7 @@ export async function loadAll(user) {
     // employee can at least see their schedule. Role-based view will be set from cache.
     S.user = user;
     if (restoreOfflineCache() && S.profile) {
+      restoreShiftConfigFromCache(S.business);
       S._online = false;
       S.view = S.profile.role === "employee" ? "empview" : "home";
       S.empViewId = user.id;
@@ -128,82 +130,9 @@ export async function loadAll(user) {
   S.systems = profile.business?.systems || []; // shared system tags
   S.qualifications = profile.business?.qualifications || { systems: {}, shifts: {} }; // qualification expiry days
 
-  // Apply saved shift hours from business config
-  const savedHours = profile.business?.shift_hours || {};
-  if (savedHours.morning?.start) {
-    SHIFTS[0].start = savedHours.morning.start;
-    SHIFTS[0].end = savedHours.morning.end;
-  }
-  if (savedHours.morning2?.start) {
-    SHIFTS[1].start = savedHours.morning2.start;
-    SHIFTS[1].end = savedHours.morning2.end;
-  }
-  if (savedHours.afternoon?.start) {
-    SHIFTS[2].start = savedHours.afternoon.start;
-    SHIFTS[2].end = savedHours.afternoon.end;
-  }
-  if (savedHours.night?.start) {
-    SHIFTS[3].start = savedHours.night.start;
-    SHIFTS[3].end = savedHours.night.end;
-  }
-  // Legacy weMorning/weNight: historically applied to Saturday only (via the
-  // WEEKEND_SHIFTS alias). Keep that behavior, but let the newer per-day keys
-  // below override it if the admin has set them explicitly.
-  if (savedHours.weMorning?.start) {
-    WEEKEND_SHIFTS[0].start = savedHours.weMorning.start;
-    WEEKEND_SHIFTS[0].end = savedHours.weMorning.end;
-  }
-  if (savedHours.weNight?.start) {
-    WEEKEND_SHIFTS[1].start = savedHours.weNight.start;
-    WEEKEND_SHIFTS[1].end = savedHours.weNight.end;
-  }
-  // New per-day keys — let the settings UI actually affect Fri + Thursday night,
-  // not just Saturday. Each updates the live DAY_SHIFT_OVERRIDES entry so every
-  // consumer (getShiftsForDate, direct DAY_SHIFT_OVERRIDES lookups in views-main)
-  // sees the admin's choice.
-  if (savedHours.thuNight?.start) {
-    DAY_SHIFT_OVERRIDES[4][0].start = savedHours.thuNight.start;
-    DAY_SHIFT_OVERRIDES[4][0].end = savedHours.thuNight.end;
-  }
-  if (savedHours.friMorning?.start) {
-    DAY_SHIFT_OVERRIDES[5][0].start = savedHours.friMorning.start;
-    DAY_SHIFT_OVERRIDES[5][0].end = savedHours.friMorning.end;
-  }
-  if (savedHours.friNight?.start) {
-    DAY_SHIFT_OVERRIDES[5][1].start = savedHours.friNight.start;
-    DAY_SHIFT_OVERRIDES[5][1].end = savedHours.friNight.end;
-  }
-  if (savedHours.satMorning?.start) {
-    DAY_SHIFT_OVERRIDES[6][0].start = savedHours.satMorning.start;
-    DAY_SHIFT_OVERRIDES[6][0].end = savedHours.satMorning.end;
-  }
-  if (savedHours.satNight?.start) {
-    DAY_SHIFT_OVERRIDES[6][1].start = savedHours.satNight.start;
-    DAY_SHIFT_OVERRIDES[6][1].end = savedHours.satNight.end;
-  }
-
-  // Per-business shift TYPE selection (which shift types exist, and which apply on Fri/Sat).
-  // Only takes effect if a business has explicitly configured this (super admin) — otherwise
-  // behavior is unchanged (same hardcoded 4 weekday / 2 weekend shifts as always).
-  const baseShiftDefs = {};
-  SHIFTS.forEach((s) => (baseShiftDefs[s.id] = { ...s }));
-  const shiftCfg = profile.business?.shift_config;
-  if (shiftCfg && Array.isArray(shiftCfg.weekday_shifts) && shiftCfg.weekday_shifts.length > 0) {
-    const filtered = shiftCfg.weekday_shifts.map((id) => baseShiftDefs[id]).filter(Boolean);
-    SHIFTS.length = 0;
-    SHIFTS.push(...filtered);
-    Object.keys(SHIFT_BY_ID).forEach((k) => delete SHIFT_BY_ID[k]);
-    Object.keys(SHIFT_LABELS).forEach((k) => delete SHIFT_LABELS[k]);
-    SHIFTS.forEach((s) => {
-      SHIFT_BY_ID[s.id] = s;
-      SHIFT_LABELS[s.id] = s.label;
-    });
-  }
-  if (shiftCfg && Array.isArray(shiftCfg.weekend_shifts) && shiftCfg.weekend_shifts.length > 0) {
-    const weFiltered = shiftCfg.weekend_shifts.map((id) => baseShiftDefs[id]).filter(Boolean);
-    WEEKEND_SHIFTS.length = 0;
-    WEEKEND_SHIFTS.push(...weFiltered);
-  }
+  // Shift setup: legacy hardcoded+shift_hours (config_version 1) or the
+  // shift_types tables (config_version 2). See js/shift-config.js.
+  await loadShiftConfig(sb, profile.business);
   // Old invite code system removed — replaced with secure invitations
 
   await loadEmployees();

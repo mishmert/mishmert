@@ -47,9 +47,16 @@ export const DAY_SHIFT_OVERRIDES = {
 // engine looking up shift definitions by id only). Saturday hours are the safest generic pick.
 export const WEEKEND_SHIFTS = DAY_SHIFT_OVERRIDES[6];
 
+// Per-weekday shift lists for businesses on config_version 2 (filled by
+// shift-config.js from shift_types). Empty for config_version 1, in which
+// case the legacy rules below apply. Entries are the same objects as in
+// SHIFTS / DAY_SHIFT_OVERRIDES, so in-place hour edits show up here too.
+export const DAY_TABLE = {};
+
 export function getShiftsForDate(date) {
   const dt = new Date(date + "T00:00:00");
   const day = dt.getDay();
+  if (DAY_TABLE[day]) return DAY_TABLE[day];
   // Fri/Sat: return ONLY the two shifts that run (morning + night)
   if (day === 5 || day === 6) return DAY_SHIFT_OVERRIDES[day];
   // Other weekdays: apply overrides on top of the default SHIFTS list

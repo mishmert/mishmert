@@ -22,6 +22,7 @@
 // ══════════════════════════════════════════════════════
 "use strict";
 
+import { persistShiftHours } from "./shift-config.js";
 import { ic } from "./icons.js";
 import {
   btn,
@@ -461,6 +462,11 @@ export function viewSettings() {
         return;
       }
       S.business.shift_hours = shiftHours;
+      const cfgErr = await persistShiftHours(sb);
+      if (cfgErr) {
+        toast("שמירה נכשלה — " + friendlyError(cfgErr), "err");
+        return;
+      }
       if (typeof logAction === "function") logAction("shift_hours_updated", shiftHours);
       toast("שעות עודכנו ✓");
       render();
@@ -606,6 +612,11 @@ export function viewSettings() {
         return;
       }
       S.business.shift_hours = shiftHours;
+      const cfgErr = await persistShiftHours(sb);
+      if (cfgErr) {
+        toast("שמירה נכשלה — " + friendlyError(cfgErr), "err");
+        return;
+      }
       if (typeof logAction === "function") logAction("shift_hours_updated", shiftHours);
       toast("שעות סופ״ש עודכנו ✓");
       render();
