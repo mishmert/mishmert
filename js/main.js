@@ -28,6 +28,7 @@
 import { ic, hasIcon, iconizeEmoji } from "./icons.js";
 import "./sentry.js";
 import "./theme.js";
+import { applyLang, cachedLang } from "./i18n.js";
 import { S, persistAvailDraft, persistOfflineCache } from "./state.js";
 import {
   loadAvailSubmissions,
@@ -201,7 +202,13 @@ function iconizeTitles(root) {
   });
 }
 
+// Language: the device's last choice first (so the login screen already shows
+// it), then the employee's saved profiles.lang once the profile is loaded.
+if (document.body) applyLang(cachedLang());
+else document.addEventListener("DOMContentLoaded", () => applyLang(cachedLang()));
+
 export function render() {
+  if (S.profile?.lang) applyLang(S.profile.lang);
   // Persist current avail-draft (cheap; no-op when nothing to save).
   persistAvailDraft();
   const app = $("app");

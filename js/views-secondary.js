@@ -2406,6 +2406,46 @@ export function viewEmpSettings() {
     pageHero({ icon: "⚙️", title: "הגדרות", sub: "פרופיל, התראות ותזכורות", accent: "#64748B" })
   );
 
+  // UI language (js/i18n.js). Only for the signed-in user's own profile — not
+  // while a manager previews an employee. Saved to profiles.lang.
+  if (S.profile && getActiveProfile()?.id === S.user?.id) {
+    const cur = S.profile.lang === "ru" ? "ru" : "he";
+    const sel = e(
+      "select",
+      {
+        class: "fi no-tr",
+        style: "max-width:220px",
+        onchange: async (ev) => {
+          const lang = ev.target.value === "ru" ? "ru" : "he";
+          const { error } = await sb.from("profiles").update({ lang }).eq("id", S.user.id);
+          if (error) {
+            toast(friendlyError(error), "err");
+            ev.target.value = cur;
+            return;
+          }
+          S.profile.lang = lang;
+          const inList = S.employees.find((x) => x.id === S.user.id);
+          if (inList) inList.lang = lang;
+          render();
+          toast(lang === "ru" ? "Язык: русский ✓" : "השפה: עברית ✓");
+        },
+      },
+      [e("option", { value: "he" }, "עברית"), e("option", { value: "ru" }, "Русский")]
+    );
+    sel.value = cur;
+    wrap.appendChild(
+      div("card", [
+        e("div", { class: "card-title no-tr" }, "🌐 שפה · Язык"),
+        e(
+          "div",
+          { class: "no-tr", style: "font-size:12.5px;color:var(--c-text2);margin-bottom:10px" },
+          "שפת התצוגה במכשירים שלך · Язык интерфейса на ваших устройствах"
+        ),
+        sel,
+      ])
+    );
+  }
+
   // Calendar reminder before each shift. When the final schedule is published an
   // .ics file is attached to the email; this picks whether / how early the device
   // alarm fires. Saved to profiles.shift_reminder_minutes. (Moved here from the

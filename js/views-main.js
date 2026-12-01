@@ -173,7 +173,11 @@ export function viewHeader() {
         [
           e("img", { src: "logo-favicon.png", style: "width:40px;height:40px;border-radius:12px" }),
           e("div", { style: "margin-right:10px" }, [
-            e("div", { style: "font-weight:900;font-size:15px;color:var(--c-text)" }, "משמרת"),
+            e(
+              "div",
+              { class: "no-tr", style: "font-weight:900;font-size:15px;color:var(--c-text)" },
+              "משמרת"
+            ),
           ]),
         ].map((x, i) => (i === 0 ? x : x)),
         { style: "display:flex;align-items:center;gap:10px" }

@@ -534,6 +534,14 @@ const ICONS = {
     ["path", { d: "M6.5 5C9 5 11 7 11 9.5V17a2 2 0 0 1-2 2" }],
     ["line", { x1: "6", x2: "7", y1: "10", y2: "10" }],
   ],
+  languages: [
+    ["path", { d: "m5 8 6 6" }],
+    ["path", { d: "m4 14 6-6 2-3" }],
+    ["path", { d: "M2 5h12" }],
+    ["path", { d: "M7 2h1" }],
+    ["path", { d: "m22 22-5-10-5 10" }],
+    ["path", { d: "M14 18h6" }],
+  ],
 };
 
 /** Emoji used across the UI → Lucide icon name. */
@@ -613,6 +621,7 @@ const EMOJI = {
   "🎉": "party-popper",
   "☕": "coffee",
   "📭": "mailbox",
+  "🌐": "languages",
 };
 
 /** @param {string} key */
