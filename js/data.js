@@ -54,7 +54,12 @@ export async function loadAll(user) {
   // first and S.view transitions to the authenticated app, render() will
   // find the chunks ready; if not, it'll find the "טוען תצוגה..." placeholder
   // for a few hundred ms and then rerender.
-  preloadAuthenticatedViews().catch((err) => console.warn("view preload failed:", err));
+  preloadAuthenticatedViews()
+    .then(() => render())
+    .catch((err) => {
+      console.warn("view preload failed:", err);
+      render(); // swap the spinner for the "couldn't load — refresh" card
+    });
 
   // ═══ 2FA gate ═══
   // Enforced for all users. Flow:

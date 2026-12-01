@@ -26,25 +26,53 @@ import { e, div } from "./utils.js";
 let mainMod = null;
 let secondaryMod = null;
 let loadPromise = null;
+let loadFailed = false;
 
 /**
  * Kick off dynamic import of the two authenticated-view chunks. Idempotent —
  * subsequent calls return the already-resolved promise.
  */
-export function preloadAuthenticatedViews() {
-  if (loadPromise) return loadPromise;
-  loadPromise = Promise.all([
+const _load = () =>
+  Promise.all([
     import("./views-main.js").then((m) => {
       mainMod = m;
     }),
     import("./views-secondary.js").then((m) => {
       secondaryMod = m;
     }),
-  ]).catch((err) => {
-    // Reset so a later call can retry on recoverable network errors.
-    loadPromise = null;
-    throw err;
-  });
+  ]);
+
+/**
+ * A chunk that 404s after a deploy (the browser still runs an older app-*.js
+ * whose chunk hashes no longer exist on the server) can never load — the only
+ * fix is a full reload to pick up the new index.html. Guarded so a genuinely
+ * broken deploy can't put the page into a reload loop (once per 60s).
+ */
+export function reloadForNewVersion(reason) {
+  try {
+    const k = "mm-chunk-reload";
+    const last = +(sessionStorage.getItem(k) || 0);
+    if (Date.now() - last < 60000) return false;
+    sessionStorage.setItem(k, String(Date.now()));
+  } catch (_) {
+    /* no storage — still try once */
+  }
+  console.warn("reloading to pick up the new app version:", reason);
+  location.reload();
+  return true;
+}
+
+export function preloadAuthenticatedViews() {
+  if (loadPromise) return loadPromise;
+  loadPromise = _load()
+    // One quiet retry for a flaky network…
+    .catch(() => new Promise((r) => setTimeout(r, 1500)).then(_load))
+    .catch((err) => {
+      // …then assume a stale build and reload once to get the new one.
+      loadPromise = null;
+      if (!reloadForNewVersion(err && err.message)) loadFailed = true;
+      throw err;
+    });
   return loadPromise;
 }
 
@@ -63,13 +91,22 @@ export function getView(name) {
   if (mainMod && name in mainMod) return mainMod[name];
   if (secondaryMod && name in secondaryMod) return secondaryMod[name];
   // Fallback: visible marker so a mis-wired call doesn't just vanish.
-  return () =>
-    div("card", [
-      e("div", { class: "card-title" }, "טוען תצוגה…"),
-      e(
-        "div",
-        { style: "color:var(--c-text2);font-size:13px" },
-        `view "${name}" not loaded yet — this usually means preloadAuthenticatedViews() has not finished.`
-      ),
+  // Shown only for the moment between login and the chunks arriving; data.js
+  // re-renders as soon as they resolve. Developer detail goes to the console.
+  return () => {
+    console.debug(`view "${name}" not loaded yet (preloadAuthenticatedViews pending)`);
+    if (loadFailed)
+      return div("card view-loading", [
+        e(
+          "div",
+          { class: "view-loading-txt" },
+          "לא הצלחנו לטעון את המסך. בדקו את החיבור ונסו שוב."
+        ),
+        e("button", { class: "btn-sm btn-sm-blue", onclick: () => location.reload() }, "רענון"),
+      ]);
+    return div("card view-loading", [
+      e("div", { class: "view-loading-spin", "aria-hidden": "true" }),
+      e("div", { class: "view-loading-txt" }, "טוען…"),
     ]);
+  };
 }

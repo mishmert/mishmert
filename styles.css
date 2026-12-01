@@ -4211,3 +4211,30 @@ svg.ei.lu-triangle-alert {
   padding-left: 14px;
   padding-right: 36px;
 }
+
+/* Placeholder while the lazily loaded view chunks arrive (view-registry.js) */
+.view-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 28px;
+  color: var(--c-text2);
+}
+.view-loading-spin {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 2.5px solid rgba(var(--rgb-text2), 0.25);
+  border-top-color: #6366f1;
+  animation: vlSpin 0.8s linear infinite;
+}
+.view-loading-txt {
+  font-weight: 700;
+  font-size: 14px;
+}
+@keyframes vlSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}

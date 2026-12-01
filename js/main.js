@@ -47,7 +47,7 @@ import { isManager } from "./roles.js";
 // These thin wrappers keep every call site below unchanged while routing each
 // call through the registry cache, which preloadAuthenticatedViews() populates
 // early in loadAll().
-import { getView } from "./view-registry.js";
+import { getView, reloadForNewVersion } from "./view-registry.js";
 const viewConstraintsModal = (...a) => getView("viewConstraintsModal")(...a);
 const viewEmpView = (...a) => getView("viewEmpView")(...a);
 const viewEmployees = (...a) => getView("viewEmployees")(...a);
@@ -204,6 +204,12 @@ function iconizeTitles(root) {
 
 // Language: the device's last choice first (so the login screen already shows
 // it), then the employee's saved profiles.lang once the profile is loaded.
+// Vite fires this when a lazily imported chunk (or its CSS) fails to load —
+// after a deploy that means the running app-*.js is stale. Reload once.
+window.addEventListener("vite:preloadError", (ev) => {
+  if (reloadForNewVersion(ev?.payload?.message)) ev.preventDefault();
+});
+
 if (document.body) applyLang(cachedLang());
 else document.addEventListener("DOMContentLoaded", () => applyLang(cachedLang()));
 
