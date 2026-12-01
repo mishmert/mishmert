@@ -28,7 +28,19 @@ import { friendlyError, getWeekDates, toast } from "./utils.js";
 import { captureError } from "./sentry.js";
 import { sb } from "./sb.js";
 import { schedulableEmployees } from "./helpers.js";
-import { DAYS, SHIFTS, runRules } from "./constants.js";
+import { DAYS, SHIFTS, getShiftsForDate, runRules } from "./constants.js";
+import {
+  groupOf,
+  idsForDow,
+  idsOfKind,
+  isExtraShift,
+  isNightShift,
+  isWeekendDow,
+  kindOf,
+  shiftGroups,
+  targetFor,
+  weekendDays,
+} from "./shift-config.js";
 import { getBlockingVacation } from "./actions.js";
 import { _saveTimer, logAction } from "./audit.js";
 import { render } from "./main.js";
@@ -54,16 +66,17 @@ export async function runSmartSchedule() {
   // We then use these when scoring weekend shifts this week.
   const weekendHistory = {
     workedByEmp: {}, // empId → total weekend shifts in past 4 weekends
-    lastWeType: {}, // empId → last weekend's shift type ("morning" | "night")
+    lastWeType: {}, // empId → last weekend's shift id
     offByEmp: {}, // empId → how many of the past 4 weekends they were OFF
   };
   try {
-    // Get the 4 past weekend Sat/Fri dates
+    // The business's weekend days in each of the past 4 weeks
+    // (getWeekDates is Sun..Sat, so index = day of week).
+    const weDows = [...weekendDays()].sort((a, b) => a - b);
     const pastWeekends = [];
-    for (let i = 1; i <= 4; i++) {
+    for (let i = 1; i <= 4 && weDows.length; i++) {
       const wd = getWeekDates(S.weekOffset - i);
-      // wd[5] = Friday, wd[6] = Saturday
-      pastWeekends.push([wd[5], wd[6]]);
+      pastWeekends.push(weDows.map((d) => wd[d]));
     }
     const allWeekendDates = pastWeekends.flat();
     if (allWeekendDates.length > 0) {
@@ -92,12 +105,14 @@ export async function runSmartSchedule() {
         const lastWeekendDates = pastWeekends[0];
         (histAssigns || []).forEach((a) => {
           if (lastWeekendDates.includes(a.date)) {
-            weekendHistory.lastWeType[a.employee_id] = a.shift; // "morning" or "night"
+            weekendHistory.lastWeType[a.employee_id] = a.shift;
           }
         });
       }
       // Vacations that overlapped past weekends
-      pastWeekends.forEach(([fri, sat]) => {
+      pastWeekends.forEach((weDates) => {
+        const fri = weDates[0],
+          sat = weDates[weDates.length - 1];
         schedulableEmployees().forEach((emp) => {
           const wasOff =
             S.vacations.some(
@@ -166,7 +181,6 @@ export async function runSmartSchedule() {
     }
   }
   const weekDates = getWeekDates(S.weekOffset).map((d) => new Date(d + "T00:00:00"));
-  const shiftIds = SHIFTS.map((s) => s.id);
   const newSched = {};
   const totalCount = {};
   // Auto-creates a per-employee bucket on first access, so an id that isn't in
@@ -193,16 +207,9 @@ export async function runSmartSchedule() {
   // Calculate ideal shifts per employee
   const totalSlotsNeeded = (() => {
     let total = 0;
-    const wt = S.business?.weekend_targets || { morning: 2, night: 1 };
-    const st = S.business?.shift_targets || { morning: 2, morning2: 1, afternoon: 1, night: 1 };
     weekDates.forEach((d) => {
       const dow = d.getDay();
-      const isWE = dow === 5 || dow === 6;
-      if (isWE) {
-        total += (wt.morning || 1) + (wt.night || 1);
-      } else {
-        total += (st.morning || 2) + (st.morning2 || 1) + (st.afternoon || 1) + (st.night || 1);
-      }
+      idsForDow(dow).forEach((id) => (total += targetFor(id, dow)));
     });
     return total;
   })();
@@ -230,13 +237,13 @@ export async function runSmartSchedule() {
     Object.values(perEmpIdeal).reduce((a, b) => a + b, 0) /
       Math.max(1, Object.values(perEmpIdeal).length)
   );
-  // Reorder: weekend FIRST (Fri=5, Sat=6), then weekdays (Sun-Thu)
+  // Reorder: weekend days FIRST (hardest to staff), then the rest of the week.
   const schedOrder = [];
   weekDates.forEach((d, i) => {
-    if (d.getDay() === 5 || d.getDay() === 6) schedOrder.push(i);
+    if (isWeekendDow(d.getDay())) schedOrder.push(i);
   });
   weekDates.forEach((d, i) => {
-    if (d.getDay() !== 5 && d.getDay() !== 6) schedOrder.push(i);
+    if (!isWeekendDow(d.getDay())) schedOrder.push(i);
   });
 
   schedOrder.forEach((dayIdx) => {
@@ -251,31 +258,40 @@ export async function runSmartSchedule() {
     newSched[dateStr] = {};
 
     const dayOfWeek = dateObj.getDay();
-    const isWeekend = dayOfWeek === 5 || dayOfWeek === 6;
-    const dayShiftIds = isWeekend
-      ? shiftIds.filter((s) => s !== "afternoon" && s !== "morning2")
-      : shiftIds;
+    const isWeekend = isWeekendDow(dayOfWeek);
+    const dayShiftIds = idsForDow(dayOfWeek);
 
     // Priority: fill CRITICAL shifts first (morning, afternoon, night) — the ones that
     // provide essential coverage. morning2 is the "extra" overlap shift and gets filled
     // LAST, so if the team runs out of available employees due to blocks/vacations, the
     // day still ends up with essential coverage (1 morning, 1 afternoon, 1 night) even if
     // morning2 stays empty.
-    const CRITICAL_ORDER = ["morning", "afternoon", "night", "morning2"];
     // Rotate the order of critical shifts slightly per weekday to avoid patterns, but
-    // ALWAYS keep morning2 last so it's the sacrifice slot.
+    // ALWAYS keep the "extra" overlap shifts (בוקר ב׳) last — they're the sacrifice slot.
+    // The rotation is by shift kind; shifts of other kinds keep their order after them.
     const criticalRotations = [
-      ["night", "afternoon", "morning"], // Sun
-      ["morning", "night", "afternoon"], // Mon
-      ["afternoon", "morning", "night"], // Tue
-      ["night", "morning", "afternoon"], // Wed
-      ["morning", "afternoon", "night"], // Thu
+      ["night", "evening", "morning"], // Sun
+      ["morning", "night", "evening"], // Mon
+      ["evening", "morning", "night"], // Tue
+      ["night", "morning", "evening"], // Wed
+      ["morning", "evening", "night"], // Thu
     ];
+    const core = dayShiftIds.filter((s) => !isExtraShift(s));
+    const extra = dayShiftIds.filter((s) => isExtraShift(s));
+    const rot = criticalRotations[dayOfWeek] || ["morning", "evening", "night"];
+    const rank = (s) => {
+      const i = rot.indexOf(kindOf(s));
+      return i < 0 ? rot.length : i;
+    };
     const orderedShiftIds = isWeekend
       ? dayShiftIds
-      : [...(criticalRotations[dayOfWeek] || CRITICAL_ORDER.slice(0, 3)), "morning2"].filter((s) =>
-          dayShiftIds.includes(s)
-        );
+      : [
+          ...core
+            .map((s, i) => [s, i])
+            .sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1])
+            .map((x) => x[0]),
+          ...extra,
+        ];
 
     // Initialize all shift arrays for this day with locked slots first.
     // CRITICAL: Do this BEFORE assigning fixed_shifts, so when fixed_shifts puts
@@ -355,14 +371,7 @@ export async function runSmartSchedule() {
       const lockedEmpIds = S.lockedSlots[lockedKey] ? [...S.lockedSlots[lockedKey]] : [];
 
       // כמה עובדים דרושים לכל משמרת (ניתן להגדיר בהגדרות)
-      const shiftTargets = S.business?.shift_targets || {
-        morning: 2,
-        morning2: 1,
-        afternoon: 1,
-        night: 1,
-      };
-      const weekendTargets = S.business?.weekend_targets || { morning: 2, night: 1 };
-      const target = isWeekend ? weekendTargets[shiftId] || 1 : shiftTargets[shiftId] || 2;
+      const target = targetFor(shiftId, dayOfWeek);
       // Count what's ALREADY in the slot (locked slots + fixed_shifts just placed above)
       // so we don't over-fill a shift that already has its target met.
       const currentlyAssigned = (newSched[dateStr][shiftId] || []).length;
@@ -425,11 +434,15 @@ export async function runSmartSchedule() {
           // shift-type. Otherwise "I like mornings" would compound with "I've already done
           // 4 mornings" and give them all the mornings — which broke fairness completely.
           const myCounts = shiftTypeCount[emp.id] || {};
-          const thisTypeAlreadyDone =
-            shiftId === "morning" || shiftId === "morning2"
-              ? (myCounts["morning"] || 0) + (myCounts["morning2"] || 0)
-              : myCounts[shiftId] || 0;
-          const idealPerType = Math.max(1, Math.floor((perEmpIdeal[emp.id] || idealShifts) / 3));
+          const myGroup = groupOf(shiftId);
+          const thisTypeAlreadyDone = Object.entries(myCounts).reduce(
+            (sum, [id, n]) => sum + (groupOf(id) === myGroup ? n || 0 : 0),
+            0
+          );
+          const idealPerType = Math.max(
+            1,
+            Math.floor((perEmpIdeal[emp.id] || idealShifts) / Math.max(1, shiftGroups().length))
+          );
           const stillUnderIdeal = thisTypeAlreadyDone < idealPerType;
           if (preferred.includes(shiftId) && stillUnderIdeal) extra += 15; // was +30
           if ((emp.day_constraints || {})[dayName]?.[shiftId] === 1 && stillUnderIdeal) extra += 10; // was +20
@@ -463,13 +476,40 @@ export async function runSmartSchedule() {
     return count < myIdeal - 1 && count < (emp.max_shifts_per_week || 5);
   });
 
-  if (underAssigned.length > 0) {
-    // Go through weekdays and try to add them to afternoon.
+  // The top-up slot: the business's evening shift (SOC: צהריים). A business
+  // without one simply skips this pass.
+  const fillerId = idsOfKind("evening")[0] || null;
+  const MIN_TOPUP_REST_MIN = 9 * 60;
+  const _ymd = (d) =>
+    d.getFullYear() +
+    "-" +
+    String(d.getMonth() + 1).padStart(2, "0") +
+    "-" +
+    String(d.getDate()).padStart(2, "0");
+  const _toMin = (hm) => {
+    const [h, m] = String(hm || "00:00")
+      .split(":")
+      .map(Number);
+    return h * 60 + m;
+  };
+  // Minutes from that day's midnight; an end at/before the start rolls past midnight.
+  const _span = (ds, id) => {
+    const def = getShiftsForDate(ds).find((x) => x.id === id) || SHIFTS.find((x) => x.id === id);
+    if (!def) return null;
+    const st = _toMin(def.start);
+    let en = _toMin(def.end);
+    if (en <= st) en += 1440;
+    return { st, en };
+  };
+
+  if (underAssigned.length > 0 && fillerId) {
+    // Go through weekdays and try to add them to the filler (evening) shift.
     // IMPORTANT: respect every constraint — otherwise balance will create bugs where
     // Ykava (fixed to morning2) gets slotted into afternoon, Gal (max=4) gets a 5th
     // shift, or afternoon gets overfilled past its target.
-    const weekdayDates = weekDates.filter((d) => d.getDay() !== 5 && d.getDay() !== 6);
-    const afternoonTarget = S.business?.shift_targets?.afternoon || 1;
+    const weekdayDates = weekDates.filter(
+      (d) => !isWeekendDow(d.getDay()) && idsForDow(d.getDay()).includes(fillerId)
+    );
     for (const emp of underAssigned) {
       const myIdeal = perEmpIdeal[emp.id] || idealShifts;
       // Respect this employee's hard max separately from the ideal.
@@ -486,15 +526,15 @@ export async function runSmartSchedule() {
         // Check if already working this day
         const worksToday = SHIFTS.some((s) => (newSched[ds]?.[s.id] || []).includes(emp.id));
         if (worksToday) continue;
-        // Don't exceed the afternoon shift's target capacity.
-        const currentAfternoon = (newSched[ds]?.["afternoon"] || []).length;
-        if (currentAfternoon >= afternoonTarget) continue;
+        // Don't exceed the filler shift's target capacity.
+        const currentFiller = (newSched[ds]?.[fillerId] || []).length;
+        if (currentFiller >= targetFor(fillerId, dateObj.getDay())) continue;
         // Check active days
         const activeDays = emp.active_days || [0, 1, 2, 3, 4, 5, 6];
         if (!activeDays.includes(dateObj.getDay())) continue;
         // Check allowed shifts
         const empAllowed = emp.allowed_shifts || SHIFTS.map((s) => s.id);
-        if (!empAllowed.includes("afternoon")) continue;
+        if (!empAllowed.includes(fillerId)) continue;
         // Fixed_shifts — if the employee has a fixed shift on another day type today,
         // they're reserved for that; don't force them into afternoon.
         if (emp.fixed_shifts) {
@@ -511,7 +551,7 @@ export async function runSmartSchedule() {
         // Check vacation
         const onVac =
           typeof getBlockingVacation === "function"
-            ? !!getBlockingVacation(emp.id, ds, "afternoon")
+            ? !!getBlockingVacation(emp.id, ds, fillerId)
             : S.vacations.some(
                 (v) =>
                   v.employee_id === emp.id &&
@@ -525,40 +565,38 @@ export async function runSmartSchedule() {
           (s) =>
             s.employee_id === emp.id &&
             (s.slots || []).some((sl) => {
-              if (sl.date && sl.date === ds) return sl.shift === "afternoon";
+              if (sl.date && sl.date === ds)
+                return sl.shift === fillerId || sl.shift === groupOf(fillerId);
               return false;
             })
         );
         if (isBlocked) continue;
-        // Rest check: worked night yesterday? can't do afternoon today (14:45 start, <8h rest)
-        const prevDay = weekDates[weekDates.indexOf(dateObj) - 1];
-        if (prevDay) {
-          const pds =
-            prevDay.getFullYear() +
-            "-" +
-            String(prevDay.getMonth() + 1).padStart(2, "0") +
-            "-" +
-            String(prevDay.getDate()).padStart(2, "0");
-          if ((newSched[pds]?.["night"] || []).includes(emp.id)) continue;
-        }
-        // Rest check: do we have a night TOMORROW already assigned? Afternoon ends 23:00,
-        // night starts 22:45 — this is an overlap, not just rest.
-        const nextDay = weekDates[weekDates.indexOf(dateObj) + 1];
-        if (nextDay) {
-          const nds =
-            nextDay.getFullYear() +
-            "-" +
-            String(nextDay.getMonth() + 1).padStart(2, "0") +
-            "-" +
-            String(nextDay.getDate()).padStart(2, "0");
-          if ((newSched[nds]?.["morning"] || []).includes(emp.id)) continue;
-        }
-        // Add to afternoon
-        if (!newSched[ds]["afternoon"]) newSched[ds]["afternoon"] = [];
-        if (!newSched[ds]["afternoon"].includes(emp.id)) {
-          newSched[ds]["afternoon"].push(emp.id);
+        // Rest check against the neighbouring days inside this week: the filler
+        // needs a comfortable gap (9h) to whatever the employee works the day
+        // before and the day after (SOC: no צהריים after a night, or before a
+        // next-day בוקר).
+        const fs = _span(ds, fillerId);
+        const idx = weekDates.indexOf(dateObj);
+        const prevDay = weekDates[idx - 1];
+        const nextDay = weekDates[idx + 1];
+        const tooTight = (day, sign) => {
+          if (!day || !fs) return false;
+          const dds = _ymd(day);
+          return Object.keys(newSched[dds] || {}).some((sid) => {
+            if (!(newSched[dds][sid] || []).includes(emp.id)) return false;
+            const o = _span(dds, sid);
+            if (!o) return false;
+            const gap = sign < 0 ? 1440 + fs.st - o.en : 1440 + o.st - fs.en;
+            return gap < MIN_TOPUP_REST_MIN;
+          });
+        };
+        if (tooTight(prevDay, -1) || tooTight(nextDay, 1)) continue;
+        // Add to the filler shift
+        if (!newSched[ds][fillerId]) newSched[ds][fillerId] = [];
+        if (!newSched[ds][fillerId].includes(emp.id)) {
+          newSched[ds][fillerId].push(emp.id);
           totalCount[emp.id] = (totalCount[emp.id] || 0) + 1;
-          shiftTypeCount[emp.id]["afternoon"] = (shiftTypeCount[emp.id]["afternoon"] || 0) + 1;
+          shiftTypeCount[emp.id][fillerId] = (shiftTypeCount[emp.id][fillerId] || 0) + 1;
         }
       }
     }
@@ -577,18 +615,20 @@ export async function runSmartSchedule() {
   // and attempt to swap them out. Example: A has 4 nights and 0 mornings while B has 0 nights
   // and 4 mornings — try to swap a night from A with a morning from B (if the constraints
   // still hold on both sides). Runs up to N iterations, greedily improving each pass.
-  function _typeOf(shiftId) {
-    if (shiftId === "morning" || shiftId === "morning2") return "morning";
-    if (shiftId === "afternoon") return "afternoon";
-    return "night";
-  }
+  const _groups = shiftGroups();
+  // Hardest first (SOC: night, afternoon, morning) — the order decides which
+  // equally-good swap wins, so keep it stable.
+  const _typeOrder = [..._groups].reverse();
+  const _typeOf = (shiftId) => groupOf(shiftId);
   function _countsByType(empId) {
     const c = shiftTypeCount[empId] || {};
-    return {
-      morning: (c["morning"] || 0) + (c["morning2"] || 0),
-      afternoon: c["afternoon"] || 0,
-      night: c["night"] || 0,
-    };
+    const out = {};
+    _groups.forEach((g) => (out[g] = 0));
+    Object.entries(c).forEach(([id, n]) => {
+      const g = groupOf(id);
+      if (g in out) out[g] += n || 0;
+    });
+    return out;
   }
   const empIds = schedulableEmployees().map((e) => e.id);
   const MAX_SWAP_ITERS = 30;
@@ -604,8 +644,8 @@ export async function runSmartSchedule() {
         const cB = _countsByType(empB);
         // What's each one over/under on?
         // Try swapping A's excess type for B's excess type (only if that reduces the gap)
-        for (const typeA of ["night", "afternoon", "morning"]) {
-          for (const typeB of ["night", "afternoon", "morning"]) {
+        for (const typeA of _typeOrder) {
+          for (const typeB of _typeOrder) {
             if (typeA === typeB) continue;
             // A has too much of typeA; B has too much of typeB; A wants typeB; B wants typeA.
             if (cA[typeA] <= cB[typeA]) continue; // A doesn't have more of A than B
@@ -712,7 +752,7 @@ export async function runSmartSchedule() {
                     // Rest check — swapping someone to night today when they have morning tomorrow is a violation.
                     // Check the day BEFORE the destination for a night shift (<7h rest to morning/afternoon next day).
                     const checkRestBefore = (empId, dstDate, dstShift) => {
-                      if (dstShift === "night") return true; // night preceded by anything is OK (long gap)
+                      if (isNightShift(dstShift)) return true; // night preceded by anything is OK (long gap)
                       const dstDt = new Date(dstDate + "T00:00:00");
                       const prevDt = new Date(dstDt.getTime() - 86400000);
                       const pds =
@@ -721,10 +761,12 @@ export async function runSmartSchedule() {
                         String(prevDt.getMonth() + 1).padStart(2, "0") +
                         "-" +
                         String(prevDt.getDate()).padStart(2, "0");
-                      return !(newSched[pds]?.["night"] || []).includes(empId);
+                      return !idsOfKind("night").some((sh) =>
+                        (newSched[pds]?.[sh] || []).includes(empId)
+                      );
                     };
                     const checkRestAfter = (empId, dstDate, dstShift) => {
-                      if (dstShift !== "night") return true;
+                      if (!isNightShift(dstShift)) return true;
                       const dstDt = new Date(dstDate + "T00:00:00");
                       const nextDt = new Date(dstDt.getTime() + 86400000);
                       const nds =
@@ -734,9 +776,9 @@ export async function runSmartSchedule() {
                         "-" +
                         String(nextDt.getDate()).padStart(2, "0");
                       const nextSched = newSched[nds] || {};
-                      return !["morning", "morning2", "afternoon"].some((sh) =>
-                        (nextSched[sh] || []).includes(empId)
-                      );
+                      return !SHIFTS.filter((sh) => !isNightShift(sh.id))
+                        .map((sh) => sh.id)
+                        .some((sh) => (nextSched[sh] || []).includes(empId));
                     };
                     if (!checkRestBefore(empA, dateStr2, shiftId2)) continue;
                     if (!checkRestBefore(empB, dateStr, shiftId)) continue;

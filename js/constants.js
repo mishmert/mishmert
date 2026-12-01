@@ -10,6 +10,7 @@
 "use strict";
 
 import { getBlockingVacation } from "./actions.js";
+import { groupOf, kindOf, shiftGroups } from "./shift-config.js";
 export const DAYS = ["ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת"];
 export const SHIFTS = [
   { id: "morning", label: "בוקר", start: "07:00", end: "15:00", color: "#F59E0B" },
@@ -152,7 +153,7 @@ export const RULES = {
     name: "חסימת עובד",
     enabled: true,
     check: (ctx) => {
-      const blockId = ctx.shiftId === "morning2" ? "morning" : ctx.shiftId;
+      const blockId = groupOf(ctx.shiftId);
       const isBlocked = ctx.S.availSubmissions.some(
         (s) =>
           s.employee_id === ctx.emp.id &&
@@ -194,35 +195,33 @@ export const RULES = {
       // fixes that by heavily favoring whoever has done the FEWEST of the shift-type
       // we're currently filling.
       const myShiftCounts = ctx.shiftTypeCount[ctx.emp.id] || {};
-      const isMorningOnly =
-        ctx.emp.allowed_shifts &&
-        ctx.emp.allowed_shifts.length > 0 &&
-        !ctx.emp.allowed_shifts.includes("afternoon") &&
-        !ctx.emp.allowed_shifts.includes("night");
-      if (isMorningOnly) return { score: 0 };
+      // Allowed to work only one group (e.g. only mornings) → variety is moot.
+      const groups = shiftGroups();
+      const allowed = ctx.emp.allowed_shifts;
+      if (allowed && allowed.length > 0) {
+        const allowedGroups = new Set(
+          allowed.filter((id) => groups.includes(groupOf(id))).map(groupOf)
+        );
+        if (allowedGroups.size <= 1) return { score: 0 };
+      }
 
-      // Group morning+morning2 together, since they overlap in role.
-      const morningTotal = (myShiftCounts["morning"] || 0) + (myShiftCounts["morning2"] || 0);
-      const afternoonTotal = myShiftCounts["afternoon"] || 0;
-      const nightTotal = myShiftCounts["night"] || 0;
-      const isMorningShift = ctx.shiftId === "morning" || ctx.shiftId === "morning2";
-      const thisTypeTotal = isMorningShift
-        ? morningTotal
-        : ctx.shiftId === "afternoon"
-          ? afternoonTotal
-          : nightTotal;
+      // Count per group — overlapping shifts (בוקר + בוקר ב׳) count together.
+      const byGroup = {};
+      groups.forEach((g) => (byGroup[g] = 0));
+      Object.entries(myShiftCounts).forEach(([id, n]) => {
+        const g = groupOf(id);
+        if (g in byGroup) byGroup[g] += n || 0;
+      });
+      const myGroup = groupOf(ctx.shiftId);
+      const thisTypeTotal = byGroup[myGroup] || 0;
 
-      // What's the target per type? Total shifts ÷ 3 types, roughly.
-      // Per-employee ideal — if this employee's max is 4, they should get ~1.3 of each type;
-      // if 5, ~1.7. Fall back to the global average.
+      // Per-employee ideal split evenly across groups.
       const myIdeal = (ctx.perEmpIdeal && ctx.perEmpIdeal[ctx.emp.id]) || ctx.idealShifts;
-      const idealPerType = Math.max(1, Math.floor(myIdeal / 3));
+      const idealPerType = Math.max(1, Math.floor(myIdeal / Math.max(1, groups.length)));
 
       let score = 0;
 
-      // #1 — the most important: every existing shift of THIS type is a heavy penalty.
-      // 3 nights already worked = -180 → almost impossible to get another night unless
-      // no one else is available.
+      // #1 — every existing shift of THIS type is a heavy penalty.
       score -= thisTypeTotal * 60;
 
       // #2 — bonus for being under the ideal for this type.
@@ -233,18 +232,13 @@ export const RULES = {
       // #3 — hard penalty if we're clearly over the ideal for this type.
       if (thisTypeTotal > idealPerType + 1) score -= 200;
 
-      // #4 — protect the "someone has 0" case: if this employee has 0 of a certain type,
-      // they should get that type first, regardless of night/morning preferences.
-      const hasZeroNight = nightTotal === 0;
-      const hasZeroAfternoon = afternoonTotal === 0;
-      const hasZeroMorning = morningTotal === 0;
-      if (ctx.shiftId === "night" && hasZeroNight) score += 100;
-      if (ctx.shiftId === "afternoon" && hasZeroAfternoon) score += 80;
-      if (isMorningShift && hasZeroMorning) score += 60;
+      // #4 — someone with 0 of this type gets it first. Harder types get the
+      // bigger push (night > evening > morning).
+      const ZERO_BONUS = { night: 100, evening: 80, morning: 60 };
+      if (thisTypeTotal === 0) score += ZERO_BONUS[kindOf(ctx.shiftId)] ?? 60;
 
-      // #5 — the ORIGINAL variety rule kept: penalize anyone stacking one type while
-      // having zero of another.
-      const minType = Math.min(morningTotal, afternoonTotal, nightTotal);
+      // #5 — penalize stacking one type while having zero of another.
+      const minType = Math.min(...groups.map((g) => byGroup[g]));
       if (thisTypeTotal >= 2 && minType === 0) score -= 400;
 
       return { score };

@@ -16,12 +16,13 @@
 // The calendar-reminder preference that used to sit at the top of this screen
 // now lives in the employee settings view (views-secondary.js).
 
+import { isNightShift } from "./shift-config.js";
 import { ic } from "./icons.js";
 import { S } from "./state.js";
 import { sb } from "./sb.js";
 import { render } from "./main.js";
 import { e, div, getWeekDates, today, israelNow, pageHero, greetIcon } from "./utils.js";
-import { DAYS, ec, getHoliday, getShiftsForDate } from "./constants.js";
+import { DAYS, SHIFTS, ec, getHoliday, getShiftsForDate } from "./constants.js";
 import { empIdx, fmtDate, getTimeBasedGreeting, isFeatureEnabled } from "./helpers.js";
 import { getActiveProfile } from "./roles.js";
 import { getEmp } from "./memo.js";
@@ -508,7 +509,7 @@ export function renderEmpHome(wrap, emp) {
     (t, s) => t + durH(s.ch?.start || s.shift.start, s.ch?.end || s.shift.end),
     0
   );
-  const nights = myShifts.filter((s) => s.shift.id === "night").length;
+  const nights = myShifts.filter((s) => isNightShift(s.shift.id)).length;
   const vacs = myApprovedVacations(emp.id);
   const todayStr = today();
   let vacDays = 0;
@@ -608,7 +609,7 @@ export function vacationKpis(empId) {
 export function renderEmpMonth(wrap, md, mi, empId) {
   const todayStr = today();
   const order = (id) => {
-    const i = ["morning", "morning2", "afternoon", "night"].indexOf(id);
+    const i = SHIFTS.findIndex((s) => s.id === id);
     return i < 0 ? 9 : i;
   };
   const shifts = [...md.shifts].sort((a, b) =>

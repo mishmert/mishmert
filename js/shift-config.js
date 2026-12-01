@@ -36,9 +36,73 @@ const refill = (arr, items) => {
 };
 const CACHE_KEY = (bizId) => "mm-shiftcfg-" + bizId;
 
+// ── Business-agnostic questions about shifts ──────────────────────────
+// Everything outside this file should ask these instead of comparing ids
+// like "night" / "morning2" or day numbers 5 / 6. On config_version 1 they
+// answer with the original SOC behaviour.
+let _biz = null;
+export const setShiftBusiness = (b) => (_biz = b || null);
+
+// SOC ids on config_version 1 (no SHIFT_META).
+const LEGACY_KIND = {
+  morning: "morning",
+  morning2: "morning",
+  afternoon: "evening",
+  night: "night",
+};
+const LEGACY_GROUP = { morning2: "morning" };
+
+export const weekendDays = () => _biz?.weekend_days || [5, 6];
+export const isWeekendDow = (dow) => weekendDays().includes(dow);
+export const workDays = () => _biz?.work_days || [0, 1, 2, 3, 4, 5, 6];
+
+// "morning" | "evening" | "night" | "other"
+export const kindOf = (id) => SHIFT_META[id]?.kind || LEGACY_KIND[id] || "other";
+export const isNightShift = (id) => kindOf(id) === "night";
+// Shifts that overlap in role (בוקר + בוקר ב׳) share a group. Constraints
+// ("I can't do mornings") and fairness counts work per group.
+export const groupOf = (id) => SHIFT_META[id]?.blockGroup || LEGACY_GROUP[id] || id;
+// Groups in display order (first appearance in SHIFTS).
+export function shiftGroups() {
+  const out = [];
+  SHIFTS.forEach((s) => {
+    const g = groupOf(s.id);
+    if (!out.includes(g)) out.push(g);
+  });
+  return out;
+}
+export const idsInGroup = (g) => SHIFTS.filter((s) => groupOf(s.id) === g).map((s) => s.id);
+export const idsOfKind = (k) => SHIFTS.filter((s) => kindOf(s.id) === k).map((s) => s.id);
+// A shift that is not the first of its group (בוקר ב׳) — the overlap/extra
+// slot, filled last by the auto-scheduler.
+export const isExtraShift = (id) => idsInGroup(groupOf(id))[0] !== id;
+
+// Shift ids that run on a weekday (0=Sun).
+export function idsForDow(dow) {
+  if (DAY_TABLE[dow]) return DAY_TABLE[dow].map((s) => s.id);
+  const ids = SHIFTS.map((s) => s.id);
+  return isWeekendDow(dow) ? ids.filter((s) => s !== "afternoon" && s !== "morning2") : ids;
+}
+
+// How many people a shift needs on a weekday.
+export function targetFor(id, dow) {
+  if (isConfigV2()) {
+    const m = SHIFT_META[id];
+    if (!m) return 1;
+    return m.dayHeadcount?.[dow] ?? m.headcount ?? 1;
+  }
+  if (isWeekendDow(dow)) {
+    const wt = _biz?.weekend_targets || { morning: 2, night: 1 };
+    return wt[id] || 1;
+  }
+  const st = _biz?.shift_targets || { morning: 2, morning2: 1, afternoon: 1, night: 1 };
+  return st[id] || 2;
+}
+
 // ── v1 ────────────────────────────────────────────────────────────────
 export function applyLegacyConfig(business) {
   _version = 1;
+  _biz = business || null;
   const savedHours = business?.shift_hours || {};
   const set = (obj, h) => {
     if (obj && h?.start) {
@@ -196,6 +260,7 @@ export async function loadShiftConfig(sb, business) {
     applyLegacyConfig(business);
     return 1;
   }
+  _biz = business;
   try {
     const rows = await fetchRows(sb, business.id);
     applyShiftModel(buildShiftModel(rows.types, rows.overrides, business));
@@ -217,6 +282,7 @@ export function restoreShiftConfigFromCache(business) {
   try {
     const rows = JSON.parse(localStorage.getItem(CACHE_KEY(business.id)) || "null");
     if (!rows?.types?.length) return false;
+    _biz = business;
     applyShiftModel(buildShiftModel(rows.types, rows.overrides, business));
     return true;
   } catch (_) {
@@ -247,6 +313,38 @@ export async function persistShiftHours(sb) {
     jobs.push(
       sb.from("shift_type_day_overrides").upsert(rows, { onConflict: "shift_type_id,dow" })
     );
+  const results = await Promise.all(jobs);
+  return results.find((r) => r.error)?.error || null;
+}
+
+// Settings "כמויות" cards still edit businesses.shift_targets /
+// weekend_targets; on v2 mirror them into headcounts. Returns error or null.
+export async function persistTargets(sb, { weekday, weekend } = {}) {
+  if (!isConfigV2()) return null;
+  const jobs = [];
+  if (weekday) {
+    Object.entries(weekday).forEach(([key, n]) => {
+      const m = SHIFT_META[key];
+      if (!m || n == null) return;
+      m.headcount = n;
+      jobs.push(sb.from("shift_types").update({ headcount: n }).eq("id", m.typeId));
+    });
+  }
+  if (weekend) {
+    const rows = [];
+    weekendDays().forEach((dow) => {
+      Object.entries(weekend).forEach(([key, n]) => {
+        const m = SHIFT_META[key];
+        if (!m || n == null || !m.days.includes(dow)) return;
+        (m.dayHeadcount ||= {})[dow] = n;
+        rows.push({ shift_type_id: m.typeId, dow, headcount: n });
+      });
+    });
+    if (rows.length)
+      jobs.push(
+        sb.from("shift_type_day_overrides").upsert(rows, { onConflict: "shift_type_id,dow" })
+      );
+  }
   const results = await Promise.all(jobs);
   return results.find((r) => r.error)?.error || null;
 }

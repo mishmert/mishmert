@@ -22,7 +22,7 @@
 // ══════════════════════════════════════════════════════
 "use strict";
 
-import { persistShiftHours } from "./shift-config.js";
+import { persistShiftHours, persistTargets } from "./shift-config.js";
 import { ic } from "./icons.js";
 import {
   btn,
@@ -683,6 +683,8 @@ export function viewSettings() {
           .update({ shift_targets: sd.targets })
           .eq("id", S.profile.business_id);
         S.business.shift_targets = sd.targets;
+        const tErr = await persistTargets(sb, { weekday: sd.targets });
+        if (tErr) return toast("שמירה נכשלה — " + friendlyError(tErr), "err");
         toast("כמויות עודכנו ✓");
         render();
       },
@@ -749,6 +751,8 @@ export function viewSettings() {
           .update({ weekend_targets: sd.weTargets })
           .eq("id", S.profile.business_id);
         S.business.weekend_targets = sd.weTargets;
+        const wErr = await persistTargets(sb, { weekend: sd.weTargets });
+        if (wErr) return toast("שמירה נכשלה — " + friendlyError(wErr), "err");
         toast("כמויות סופ״ש עודכנו ✓");
         render();
       },

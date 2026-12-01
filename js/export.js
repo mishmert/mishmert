@@ -23,6 +23,7 @@
 // Parse a note into tags and free text
 "use strict";
 
+import { groupOf, idsInGroup, idsOfKind, kindOf } from "./shift-config.js";
 import { S } from "./state.js";
 import { sb } from "./sb.js";
 import { DAYS, SHIFTS, getShiftsForDate } from "./constants.js";
@@ -175,7 +176,8 @@ export function buildScheduleTableInnerHTML(wd, scheduleData, notesData, hoursDa
 // Morning has two variants (בוקר / בוקר ב׳) that overlap in time — for "who's with me"
 // purposes they should be treated as the same group, not separate shifts.
 export function _shiftGroupIds(shiftId) {
-  return shiftId === "morning" || shiftId === "morning2" ? ["morning", "morning2"] : [shiftId];
+  const ids = idsInGroup(groupOf(shiftId));
+  return ids.length ? ids : [shiftId];
 }
 export function _dateShift(dateStr, delta) {
   const d = new Date(dateStr + "T00:00:00");
@@ -188,21 +190,29 @@ export function _dateShift(dateStr, delta) {
     String(d.getDate()).padStart(2, "0")
   );
 }
-// Chronological shift order per day: night(D-1) -> morning(D) -> afternoon(D) -> night(D) -> morning(D+1)...
+// Chronological chain per day by shift kind: night(D-1) -> morning(D) -> evening(D)
+// -> night(D) -> morning(D+1)... Kinds a business doesn't have are skipped.
+const _CHAIN = ["morning", "evening", "night"];
+function _handover(shiftId, date, step) {
+  let k = _CHAIN.indexOf(kindOf(shiftId));
+  if (k < 0) return null;
+  let delta = 0;
+  for (let n = 0; n < _CHAIN.length; n++) {
+    k += step;
+    if (k < 0) ((k = _CHAIN.length - 1), (delta -= 1));
+    if (k >= _CHAIN.length) ((k = 0), (delta += 1));
+    const ids = idsOfKind(_CHAIN[k]);
+    if (ids.length) return { date: delta ? _dateShift(date, delta) : date, ids };
+  }
+  return null;
+}
 // "Who I'm replacing" = whoever worked the shift immediately before mine in that chain.
 export function _handoverBefore(shiftId, date) {
-  if (shiftId === "morning" || shiftId === "morning2")
-    return { date: _dateShift(date, -1), ids: ["night"] };
-  if (shiftId === "afternoon") return { date, ids: ["morning", "morning2"] };
-  if (shiftId === "night") return { date, ids: ["afternoon"] };
-  return null;
+  return _handover(shiftId, date, -1);
 }
 // "Who replaces me" = whoever works the shift immediately after mine in that chain.
 export function _handoverAfter(shiftId, date) {
-  if (shiftId === "morning" || shiftId === "morning2") return { date, ids: ["afternoon"] };
-  if (shiftId === "afternoon") return { date, ids: ["night"] };
-  if (shiftId === "night") return { date: _dateShift(date, 1), ids: ["morning", "morning2"] };
-  return null;
+  return _handover(shiftId, date, 1);
 }
 
 export async function exportMyShiftsToCalendar(empId, weekOffsetParam) {

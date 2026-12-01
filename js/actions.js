@@ -24,6 +24,7 @@
 // Cross-week schedule cache for conflict checks
 "use strict";
 
+import { groupOf, idsOfKind, kindOf } from "./shift-config.js";
 import { S, clearPersistedAvailDraft } from "./state.js";
 import { sb } from "./sb.js";
 import { getEmp } from "./memo.js";
@@ -106,8 +107,8 @@ export async function checkShiftConflictAsync(
   const emp = getEmp(empId);
   const name = emp?.name || "עובד";
 
-  // Cross-week: morning/morning2 → check previous day if not in S.schedule
-  if (shift === "morning" || shift === "morning2") {
+  // Cross-week: a morning-kind shift → check previous day's nights if not in S.schedule
+  if (kindOf(shift) === "morning") {
     const yesterday = new Date(new Date(date + "T12:00:00").getTime() - 86400000);
     const yStr =
       yesterday.getFullYear() +
@@ -118,14 +119,14 @@ export async function checkShiftConflictAsync(
     // If yesterday is in current schedule, already checked. Otherwise load from DB.
     if (!S.schedule[yStr]) {
       const prevDay = await loadDateAssignments(yStr);
-      if ((prevDay["night"] || []).includes(empId)) {
+      if (idsOfKind("night").some((n) => (prevDay[n] || []).includes(empId))) {
         return name + " עבד לילה ב-" + fmtDate(yStr) + " — לא ניתן לשבץ לבוקר";
       }
     }
   }
 
-  // Cross-week: night → check next day's morning
-  if (shift === "night") {
+  // Cross-week: night → check next day's morning-kind shifts
+  if (kindOf(shift) === "night") {
     const tomorrow = new Date(new Date(date + "T12:00:00").getTime() + 86400000);
     const tStr =
       tomorrow.getFullYear() +
@@ -135,11 +136,11 @@ export async function checkShiftConflictAsync(
       String(tomorrow.getDate()).padStart(2, "0");
     if (!S.schedule[tStr]) {
       const nextDay = await loadDateAssignments(tStr);
-      if ((nextDay["morning"] || []).includes(empId)) {
-        return name + " משובץ לבוקר ב-" + fmtDate(tStr) + " — לא ניתן לשבץ ללילה";
-      }
-      if ((nextDay["morning2"] || []).includes(empId)) {
-        return name + " משובץ לבוקר ב׳ ב-" + fmtDate(tStr) + " — לא ניתן לשבץ ללילה";
+      for (const m of idsOfKind("morning")) {
+        if ((nextDay[m] || []).includes(empId)) {
+          const lbl = SHIFTS.find((x) => x.id === m)?.label || m;
+          return name + " משובץ ל" + lbl + " ב-" + fmtDate(tStr) + " — לא ניתן לשבץ ללילה";
+        }
       }
     }
   }
@@ -162,7 +163,7 @@ export function checkShiftConflict(date, shift, empId, ignoreDate = null, ignore
   if (todayShifts.length > 0) return `${name} כבר משובץ ל${todayShifts[0].label} ביום זה`;
 
   // 2. עבד לילה אתמול - לא יכול בוקר (גם בוקר ב׳)
-  if (shift === "morning" || shift === "morning2") {
+  if (kindOf(shift) === "morning") {
     const yesterday = new Date(new Date(date + "T12:00:00").getTime() - 86400000);
     const yStr =
       yesterday.getFullYear() +
@@ -170,11 +171,12 @@ export function checkShiftConflict(date, shift, empId, ignoreDate = null, ignore
       String(yesterday.getMonth() + 1).padStart(2, "0") +
       "-" +
       String(yesterday.getDate()).padStart(2, "0");
-    if (isAssigned(yStr, "night")) return `${name} עבד לילה אתמול — לא ניתן לשבץ לבוקר`;
+    if (idsOfKind("night").some((n) => isAssigned(yStr, n)))
+      return `${name} עבד לילה אתמול — לא ניתן לשבץ לבוקר`;
   }
 
   // 3. משמרת לילה - בדיקה שלא עובד בוקר/בוקר ב׳ מחר
-  if (shift === "night") {
+  if (kindOf(shift) === "night") {
     const tomorrow = new Date(new Date(date + "T12:00:00").getTime() + 86400000);
     const tStr =
       tomorrow.getFullYear() +
@@ -182,8 +184,12 @@ export function checkShiftConflict(date, shift, empId, ignoreDate = null, ignore
       String(tomorrow.getMonth() + 1).padStart(2, "0") +
       "-" +
       String(tomorrow.getDate()).padStart(2, "0");
-    if (isAssigned(tStr, "morning")) return `${name} משובץ לבוקר מחר — לא ניתן לשבץ ללילה`;
-    if (isAssigned(tStr, "morning2")) return `${name} משובץ לבוקר ב׳ מחר — לא ניתן לשבץ ללילה`;
+    for (const m of idsOfKind("morning")) {
+      if (isAssigned(tStr, m)) {
+        const lbl = SHIFTS.find((x) => x.id === m)?.label || m;
+        return `${name} משובץ ל${lbl} מחר — לא ניתן לשבץ ללילה`;
+      }
+    }
   }
 
   return null; // הכל תקין, אין התנגשות
@@ -368,7 +374,7 @@ export async function toggleCellEmp(date, shift, empId) {
     const beforeAdd = [...arr];
 
     // Check if employee blocked this shift
-    const blockShiftId = shift === "morning2" ? "morning" : shift;
+    const blockShiftId = groupOf(shift);
     const dateLocal = date;
     const empBlocked = S.availSubmissions.some(
       (s) =>
@@ -1222,26 +1228,20 @@ export function checkJoinRestConflict(empId, date, shiftId) {
     (sh) => sh.id
   );
 
+  const k = kindOf(shiftId);
   for (const existing of sameDayAssigned) {
+    const ek = kindOf(existing);
+    const pair = (x, y) => (ek === x && k === y) || (ek === y && k === x);
     // night + morning (either order) — no rest
-    if (
-      (existing === "night" && (shiftId === "morning" || shiftId === "morning2")) ||
-      ((existing === "morning" || existing === "morning2") && shiftId === "night")
-    ) {
+    if (pair("night", "morning")) {
       return name + " כבר עובד באותו יום במשמרת מתנגשת (לילה/בוקר) — אין מנוחה מספקת";
     }
     // morning + afternoon/evening
-    if (
-      ((existing === "morning" || existing === "morning2") && shiftId === "afternoon") ||
-      (existing === "afternoon" && (shiftId === "morning" || shiftId === "morning2"))
-    ) {
+    if (pair("morning", "evening")) {
       return name + " כבר עובד בוקר באותו יום — לא ניתן להוסיף משמרת ערב";
     }
     // afternoon/evening + night
-    if (
-      (existing === "afternoon" && shiftId === "night") ||
-      (existing === "night" && shiftId === "afternoon")
-    ) {
+    if (pair("evening", "night")) {
       return name + " כבר עובד ערב באותו יום — לא ניתן להוסיף לילה";
     }
     // any other same-day double shift
