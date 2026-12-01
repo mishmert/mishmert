@@ -1276,6 +1276,7 @@ function applySettingsTabs(wrap) {
   // Without the "settings" permission a manager keeps only the personal cards
   // (password, 2FA, notifications, language, permissions view).
   const bizSettings = can("settings");
+  const removed = new Set();
   cards.forEach((c) => {
     let cat = c.dataset.settingsCat;
     if (!cat) {
@@ -1285,11 +1286,13 @@ function applySettingsTabs(wrap) {
     }
     if (!bizSettings && cat !== "account" && !c.dataset.personal) {
       c.remove();
+      removed.add(c);
       return;
     }
     counts[cat] = (counts[cat] || 0) + 1;
   });
-  cards = cards.filter((c) => c.isConnected);
+  // (wrap isn't in the document yet, so isConnected can't be used here)
+  cards = cards.filter((c) => !removed.has(c));
   const tabs = SETTINGS_TABS.filter((t) => counts[t.id]);
   if (!tabs.find((t) => t.id === S.settingsTab)) S.settingsTab = tabs[0]?.id;
   cards.forEach((c) => c.classList.toggle("st-hidden", c.dataset.settingsCat !== S.settingsTab));
