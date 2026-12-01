@@ -206,9 +206,28 @@ test.describe("app globals", () => {
 //  LOGIN SCREEN (the only authenticated-flow entry point we can test without
 //  a test account)
 // ──────────────────────────────────────────────────────────────────────────
+// A plain visit shows the public landing page; its "כניסה" button opens the
+// login form. The login tests go through that path.
+async function openLogin(page) {
+  await page.goto("/", { waitUntil: "networkidle" });
+  await page.locator(".ld-top .ld-btn").first().click();
+  await page.locator('input[type="email"]').first().waitFor({ timeout: 10_000 });
+}
+
+test.describe("landing page", () => {
+  test("a plain visit shows the landing page with a way to log in", async ({ page }) => {
+    const { pageErrors } = hookConsole(page);
+    await page.goto("/", { waitUntil: "networkidle" });
+    await expect(page.locator(".ld-hero h1")).toBeVisible({ timeout: 10_000 });
+    await expect(page.locator(".ld-top .ld-btn")).toBeVisible();
+    await expect(page.locator('a[href="privacy.html"]')).toBeVisible();
+    expect(pageErrors, `pageerror on landing:\n${pageErrors.join("\n")}`).toHaveLength(0);
+  });
+});
+
 test.describe("login screen", () => {
   test("renders the email + password inputs and submit button", async ({ page }) => {
-    await page.goto("/", { waitUntil: "networkidle" });
+    await openLogin(page);
     const emailInput = page.locator('input[type="email"]').first();
     const passwordInput = page.locator('input[type="password"]').first();
     await expect(emailInput).toBeVisible({ timeout: 10_000 });
@@ -220,8 +239,8 @@ test.describe("login screen", () => {
 
   test("empty-form submit does not throw — validation runs client-side", async ({ page }) => {
     const { pageErrors } = hookConsole(page);
-    await page.goto("/", { waitUntil: "networkidle" });
-    await page.waitForTimeout(1000);
+    await openLogin(page);
+    await page.waitForTimeout(500);
     const loginBtn = page.getByRole("button", { name: /התחבר|כניסה|היכנס/ }).first();
     await loginBtn.click({ trial: false });
     await page.waitForTimeout(800);
@@ -236,8 +255,7 @@ test.describe("login screen", () => {
     page,
   }) => {
     const { pageErrors } = hookConsole(page);
-    await page.goto("/", { waitUntil: "networkidle" });
-    await page.waitForTimeout(800);
+    await openLogin(page);
     await page.locator('input[type="email"]').first().fill("test-no-such-user@example.invalid");
     await page.locator('input[type="password"]').first().fill("WrongPassword12345");
     await page
