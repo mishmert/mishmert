@@ -4403,3 +4403,118 @@ svg.ei.lu-triangle-alert {
 .se-actions .btn-add {
   flex: 1;
 }
+
+/* ── Managers & permissions card ───────────────────────────────────── */
+.mc-row {
+  border: 1px solid var(--c-line);
+  border-radius: 12px;
+  background: var(--c-bg);
+  padding: 12px;
+  margin-bottom: 10px;
+}
+.mc-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.mc-name {
+  font-weight: 800;
+  font-size: 14px;
+  color: var(--c-strong);
+}
+.mc-badge {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(59, 130, 246, 0.14);
+  color: var(--t-blue, #93c5fd);
+}
+.mc-badge.owner {
+  background: rgba(245, 158, 11, 0.16);
+  color: var(--t-amber, #fcd34d);
+}
+.mc-demote {
+  margin-inline-start: auto;
+  background: none;
+  border: 1px solid var(--c-line);
+  color: var(--c-muted);
+  border-radius: 8px;
+  padding: 4px 10px;
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+.mc-demote:hover {
+  border-color: #ef4444;
+  color: #ef4444;
+}
+.mc-perm {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--c-line);
+}
+.mc-perm-l {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--c-text);
+}
+.mc-hint {
+  font-size: 11px;
+  color: var(--c-muted);
+  line-height: 1.5;
+}
+.mc-switch {
+  flex: none;
+  width: 42px;
+  height: 24px;
+  border-radius: 999px;
+  border: 1px solid var(--c-line2);
+  background: var(--c-surface);
+  position: relative;
+  cursor: pointer;
+  padding: 0;
+  transition: background 0.15s;
+}
+.mc-switch.on {
+  background: #10b981;
+  border-color: #10b981;
+}
+.mc-knob {
+  position: absolute;
+  top: 2px;
+  inset-inline-start: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  transition: inset-inline-start 0.15s;
+}
+.mc-switch.on .mc-knob {
+  inset-inline-start: 20px;
+}
+.mc-switch:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.mc-add {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 4px;
+}
+.mc-add .fi {
+  flex: 1;
+  min-width: 0;
+}
+.mc-mine {
+  display: flex;
+  gap: 8px;
+  font-size: 13px;
+  padding: 4px 0;
+  color: var(--c-text2);
+}

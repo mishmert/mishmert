@@ -1770,4 +1770,90 @@ export const DICT = {
   "הוספת משמרת": ["Add shift", "Добавить смену"],
   "שמור משמרות": ["Save shifts", "Сохранить смены"],
   "בטל שינויים": ["Discard changes", "Отменить изменения"],
+  // managers & permissions
+  "מנהלים והרשאות": ["Managers & permissions", "Менеджеры и права"],
+  "ההרשאות עודכנו": ["Permissions updated", "Права обновлены"],
+  "להפוך את": ["Make", "Сделать"],
+  למנהל: ["a manager", "менеджером"],
+  "תוכל לבחור מיד אחר כך מה מותר לו לעשות": [
+    "Right after, you can choose what they're allowed to do",
+    "Сразу после этого можно выбрать, что ему разрешено",
+  ],
+  "הפוך למנהל": ["Make manager", "Сделать менеджером"],
+  "להחזיר את": ["Turn", "Вернуть"],
+  לעובד: ["back into an employee", "в сотрудники"],
+  "כל ההרשאות שלו כמנהל יוסרו": [
+    "All of their manager permissions will be removed",
+    "Все его права менеджера будут удалены",
+  ],
+  "החזר לעובד": ["Make employee", "Вернуть в сотрудники"],
+  "נוסף מנהל": ["Manager added", "Менеджер добавлен"],
+  "הוחזר לעובד": ["Back to employee", "Возвращён в сотрудники"],
+  "מנהל ראשי": ["Main manager", "Главный менеджер"],
+  "כל ההרשאות, כולל ניהול מנהלים והעברת בעלות": [
+    "All permissions, including managing managers and transferring ownership",
+    "Все права, включая управление менеджерами и передачу владения",
+  ],
+  "המנהל הראשי": ["The main manager", "Главный менеджер"],
+  "קובע מה כל מנהל יכול לעשות": [
+    "decides what each manager can do",
+    "решает, что может каждый менеджер",
+  ],
+  "ההרשאות שלך": ["Your permissions", "Ваши права"],
+  "בחר מה כל מנהל יכול לעשות. רק אתה יכול לשנות הרשאות, להוסיף מנהלים ולהעביר את הניהול הראשי": [
+    "Choose what each manager can do. Only you can change permissions, add managers and hand over the main-manager role",
+    "Выберите, что может каждый менеджер. Только вы можете менять права, добавлять менеджеров и передавать главную роль",
+  ],
+  "הוסף מנהל": ["Add manager", "Добавить менеджера"],
+  "עריכת ופרסום סידור": ["Edit & publish schedule", "Редактирование и публикация расписания"],
+  "שיבוץ, שיבוץ אוטומטי, פרסום, הגשת חסימות בשם עובד": [
+    "Assigning, auto-schedule, publishing, submitting constraints for employees",
+    "Назначения, автоплан, публикация, ограничения за сотрудников",
+  ],
+  "אישור חופשות וחילופים": ["Approve absences & swaps", "Одобрение отсутствий и обменов"],
+  "אישור או דחייה של בקשות עובדים": [
+    "Approve or reject employee requests",
+    "Одобрение или отклонение запросов",
+  ],
+  "ניהול עובדים והזמנות": ["Manage employees & invitations", "Сотрудники и приглашения"],
+  "הוספה, עריכה, הזמנות, הגבלות וכשירות": [
+    "Add, edit, invite, limits and qualifications",
+    "Добавление, правка, приглашения, лимиты, квалификации",
+  ],
+  "הגדרות העסק": ["Business settings", "Настройки бизнеса"],
+  "משמרות, שעות, דדליינים, תגיות": [
+    "Shifts, hours, deadlines, tags",
+    "Смены, часы, дедлайны, теги",
+  ],
+  "העבר את תפקיד המנהל הראשי לאדם אחר בעסק. אתה תישאר מנהל, והמנהל הראשי החדש יקבע את ההרשאות שלך":
+    [
+      "Hand the main-manager role to someone else in the business. You stay a manager, and the new main manager sets your permissions",
+      "Передайте роль главного менеджера другому человеку. Вы останетесь менеджером, а новый главный задаст ваши права",
+    ],
+  "יהפוך למנהל ראשי עם כל ההרשאות": [
+    "becomes main manager with all permissions",
+    "станет главным менеджером со всеми правами",
+  ],
+  "אתה תישאר מנהל, וההרשאות שלך ייקבעו על ידו": [
+    "You stay a manager; they set your permissions",
+    "Вы останетесь менеджером; ваши права задаст он",
+  ],
+  "רק הוא יוכל להחזיר אליך את הבעלות": [
+    "Only they can hand ownership back to you",
+    "Только он сможет вернуть вам владение",
+  ],
+  "להעביר את הניהול הראשי ל-": [
+    "Hand the main-manager role to ",
+    "Передать роль главного менеджера: ",
+  ],
+  "העברה נכשלה": ["Transfer failed", "Передача не удалась"],
+  "שינוי תפקיד נכשל": ["Role change failed", "Не удалось изменить роль"],
+  "רק המנהל הראשי יכול לשנות תפקידים והרשאות או להסיר מנהלים": [
+    "Only the main manager can change roles and permissions or remove managers",
+    "Только главный менеджер может менять роли и права или удалять менеджеров",
+  ],
+  "המנהל הראשי החדש חייב להיות מנהל פעיל בעסק": [
+    "The new main manager must be an active manager in the business",
+    "Новый главный менеджер должен быть активным менеджером бизнеса",
+  ],
 };

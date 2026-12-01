@@ -83,7 +83,7 @@ import {
   getHoliday,
   getShiftsForDate,
 } from "./constants.js";
-import { getActiveEmpId, getActiveProfile, isManager } from "./roles.js";
+import { PERMS, can, getActiveEmpId, getActiveProfile, isManager, isOwner } from "./roles.js";
 import { sb } from "./sb.js";
 import { _swapWeekCache, getEmp, invalidateMemo, invalidateSwapCache } from "./memo.js";
 import {
@@ -137,6 +137,9 @@ import {
   exportSchedulePDF,
   exportScheduleWhatsApp,
 } from "./export.js";
+// Schedule editing needs the 'schedule' permission; without it the grid is read-only.
+const canSched = () => isManager() && can("schedule");
+
 export function viewHeader() {
   const pendingVacs = S.vacations.filter((v) => v.status === "pending").length;
   const pendingSwaps = (S.swaps || []).filter(
@@ -953,7 +956,7 @@ export function viewSchedule() {
             S.selectedCell = null;
             loadSchedule().then(() => render());
           }),
-      isManager()
+      canSched()
         ? btn("btn-green", "⚡ שיבוץ אוטומטי", async () => {
             // Never fail silently: the button used to "do nothing" when the run threw.
             try {
@@ -965,7 +968,7 @@ export function viewSchedule() {
             }
           })
         : null,
-      isManager()
+      canSched()
         ? btn(
             canUndo() ? "btn-orange" : "btn-sm btn-sm-gray",
             "↶ בטל",
@@ -973,7 +976,7 @@ export function viewSchedule() {
             { title: "בטל פעולה אחרונה (Ctrl+Z)", style: canUndo() ? "" : "opacity:0.4" }
           )
         : null,
-      isManager()
+      canSched()
         ? btn(
             canRedo() ? "btn-orange" : "btn-sm btn-sm-gray",
             "↷ חזור",
@@ -981,7 +984,7 @@ export function viewSchedule() {
             { title: "חזור על פעולה (Ctrl+Y)", style: canRedo() ? "" : "opacity:0.4" }
           )
         : null,
-      isManager()
+      canSched()
         ? btn("btn-sm btn-sm-red", "🗑️ נקה שבוע", async () => {
             if (
               !(await uiConfirm({
@@ -1004,7 +1007,7 @@ export function viewSchedule() {
             render();
           })
         : null,
-      isManager()
+      canSched()
         ? isPublished
           ? btn("btn-sm btn-sm-gray", "🔁 פרסם שוב", () => {
               S.showPublishModal = true;
@@ -1350,7 +1353,7 @@ export function viewSchedule() {
       }
       const empIds = S.schedule[date]?.[shift.id] || [];
       const isSel = S.selectedCell?.date === date && S.selectedCell?.shift === shift.id;
-      const canEdit = isManager();
+      const canEdit = canSched();
       const _isTouchDev = "ontouchstart" in window || navigator.maxTouchPoints > 0;
       const tdProps = {
         class: isSel ? "selected" : "",
@@ -1531,7 +1534,7 @@ export function viewSchedule() {
           };
           // Drag & drop only on desktop (not touch devices)
           const isTouchDevice = "ontouchstart" in window || navigator.maxTouchPoints > 0;
-          if (isManager() && !isTouchDevice) {
+          if (canSched() && !isTouchDevice) {
             chipProps.draggable = "true";
             chipProps.ondragstart = (ev) => {
               ev.dataTransfer.setData(
@@ -1839,13 +1842,13 @@ export function viewScheduleDayMobile(wd) {
       class: "sched-day-shift-row",
       style:
         "padding:12px 14px;cursor:" +
-        (isManager() ? "pointer" : "default") +
+        (canSched() ? "pointer" : "default") +
         ";border-bottom:1px solid var(--c-bg);background:" +
         (isSel ? "rgba(59,130,246,0.08)" : "transparent") +
         ";border-right:3px solid " +
         (isSel ? shift.color : "transparent"),
       onclick: () => {
-        if (!isManager()) return;
+        if (!canSched()) return;
         S.selectedCell = isSel ? null : { date, shift: shift.id };
         render();
       },
@@ -2812,7 +2815,8 @@ export function viewEmployees() {
             },
             { style: "margin-left:4px" }
           ),
-          emp.id !== S.user.id
+          // Only the owner (מנהל ראשי) changes roles — the DB enforces it too.
+          emp.id !== S.user.id && isOwner() && emp.id !== S.business?.owner_id
             ? e(
                 "select",
                 {
@@ -2820,7 +2824,15 @@ export function viewEmployees() {
                     "background:var(--c-bg);border:1px solid var(--c-line);border-radius:6px;color:var(--c-text2);font-size:11px;padding:3px 6px;font-family:inherit;margin-left:4px",
                   onchange: async (ev) => {
                     const newRole = ev.target.value;
-                    await sb.from("profiles").update({ role: newRole }).eq("id", emp.id);
+                    const { error } = await sb
+                      .from("profiles")
+                      .update({ role: newRole })
+                      .eq("id", emp.id);
+                    if (error) {
+                      toast("שינוי תפקיד נכשל — " + friendlyError(error), "err");
+                      render();
+                      return;
+                    }
                     await loadEmployees();
                     toast("תפקיד עודכן ✓");
                     render();
@@ -3985,7 +3997,7 @@ export function viewSwaps(forceEmployee, hideTitle) {
   const myEmpId = getActiveEmpId();
 
   // ══ מנהל: טאבים — שלי / אישור בקשות ══
-  if (isManager() && !forceEmployee) {
+  if (isManager() && can("requests") && !forceEmployee) {
     if (!S.mgrSwapsTab) S.mgrSwapsTab = "approve";
     const swapTabRow = e("div", { style: "display:flex;gap:6px;margin-bottom:14px" });
     [

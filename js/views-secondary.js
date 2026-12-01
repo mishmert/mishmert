@@ -23,6 +23,7 @@
 "use strict";
 
 import { shiftEditorCard } from "./shift-editor.js";
+import { managersCard } from "./managers-card.js";
 import {
   blockOptionsFor,
   blockOptionsForDow,
@@ -57,7 +58,7 @@ import {
 import { S } from "./state.js";
 import { sb } from "./sb.js";
 import { render } from "./main.js";
-import { getActiveProfile, isManager } from "./roles.js";
+import { can, getActiveProfile, isManager } from "./roles.js";
 import { getEmp } from "./memo.js";
 import {
   BLOCK_SHIFTS,
@@ -189,8 +190,8 @@ export function viewSettings() {
   }
   wrap.appendChild(secCard);
 
-  // ═══ איפוס 2FA לעובד (מנהל בלבד) ═══
-  if (isManager()) {
+  // ═══ איפוס 2FA לעובד (מנהל עם הרשאת ניהול עובדים) ═══
+  if (isManager() && can("employees")) {
     const resetCard = div("card", [e("div", { class: "card-title" }, "🔓 איפוס 2FA לעובד")]);
     resetCard.appendChild(
       e(
@@ -1008,7 +1009,7 @@ export function viewSettings() {
       e(
         "div",
         { style: "font-size:12px;color:var(--c-muted);margin-bottom:12px" },
-        "העבר את תפקיד המנהל הראשי לעובד אחר. לאחר ההעברה תהפוך לעובד רגיל."
+        "העבר את תפקיד המנהל הראשי לאדם אחר בעסק. אתה תישאר מנהל, והמנהל הראשי החדש יקבע את ההרשאות שלך."
       )
     );
 
@@ -1019,7 +1020,7 @@ export function viewSettings() {
     });
     empSelect.appendChild(e("option", { value: "" }, "בחר עובד..."));
     S.employees
-      .filter((emp) => emp.id !== S.user.id)
+      .filter((emp) => emp.id !== S.user.id && !emp.is_deleted)
       .forEach((emp) => {
         empSelect.appendChild(
           e("option", { value: emp.id }, emp.name + " (" + (emp.email || "ללא מייל") + ")")
@@ -1044,7 +1045,7 @@ export function viewSettings() {
               message:
                 "לאחר ההעברה:\n• " +
                 targetEmp?.name +
-                " יהפוך למנהל ראשי\n• אתה תהפוך לעובד רגיל\n• הפעולה לא ניתנת לביטול",
+                " יהפוך למנהל ראשי עם כל ההרשאות\n• אתה תישאר מנהל, וההרשאות שלך ייקבעו על ידו\n• רק הוא יוכל להחזיר אליך את הבעלות",
               tone: "danger",
               okLabel: "המשך להעברה",
             }))
@@ -1053,22 +1054,28 @@ export function viewSettings() {
           if (
             !(await uiConfirm({
               title: "אישור סופי",
-              message: "להעביר את כל ההרשאות ל-" + targetEmp?.name + "? הפעולה בלתי הפיכה.",
+              message: "להעביר את הניהול הראשי ל-" + targetEmp?.name + "?",
               tone: "danger",
               okLabel: "העבר בעלות",
             }))
           )
             return;
 
-          // Update owner in businesses table
-          await sb
+          // The new owner must already be a manager (DB check), so promote first —
+          // full permissions — then hand over. The old owner stays a manager.
+          if (targetEmp?.role !== "admin" && targetEmp?.role !== "manager") {
+            const { error: rErr } = await sb
+              .from("profiles")
+              .update({ role: "admin", permissions: null })
+              .eq("id", targetId);
+            if (rErr) return toast("העברה נכשלה — " + friendlyError(rErr), "err");
+          }
+          const { error: oErr } = await sb
             .from("businesses")
             .update({ owner_id: targetId })
             .eq("id", S.profile.business_id);
-          // Make target admin
-          await sb.from("profiles").update({ role: "admin" }).eq("id", targetId);
-          // Demote self to employee
-          await sb.from("profiles").update({ role: "employee" }).eq("id", S.user.id);
+          if (oErr) return toast("העברה נכשלה — " + friendlyError(oErr), "err");
+          logAction("ownership_transferred", { to: targetId });
 
           // Send email to new owner
           if (targetEmp?.email) {
@@ -1076,7 +1083,8 @@ export function viewSettings() {
               requesterName: "מערכת משמרת",
               targetDate: new Date().toLocaleDateString("he-IL"),
               shiftLabel: "👑 הועברה אליך בעלות על המערכת",
-              note: S.profile.name + " העביר אליך את ניהול המערכת. כעת יש לך גישת מנהל מלאה.",
+              note:
+                S.profile.name + " העביר אליך את הניהול הראשי של העסק. כעת יש לך את כל ההרשאות.",
             });
           }
 
@@ -1088,6 +1096,9 @@ export function viewSettings() {
     );
     wrap.appendChild(transCard);
   }
+
+  // Managers & permissions — the owner edits; other managers see their own.
+  if (isManager()) wrap.appendChild(managersCard());
 
   // Push notifications (personal — this device)
   const pushCard2 = div("card", [e("div", { class: "card-title" }, "🔔 התראות Push (למכשיר הזה)")]);
@@ -1238,6 +1249,7 @@ export function viewSettings() {
     })
   );
   const langCard = languageCard();
+  langCard.dataset.personal = "1";
   langCard.dataset.settingsCat = "general";
   wrap.appendChild(langCard);
 
@@ -1255,12 +1267,15 @@ const SETTINGS_TABS = [
   { id: "shifts", label: "🕐 משמרות ושעות", match: /שעות|משמרות רלוונטיות|כמות עובדים/ },
   { id: "subs", label: "⏰ הגשות והתראות", match: /דדליין|תזכורת|התראות|מי מקבל/ },
   { id: "quals", label: "🎯 כשירות ותגיות", match: /כשירות|מערכות|תגיות/ },
-  { id: "account", label: "🔐 חשבון ואבטחה", match: /אבטחה|2FA|סיסמה|בעלות|מסוכן/ },
+  { id: "account", label: "🔐 חשבון ואבטחה", match: /אבטחה|2FA|סיסמה|בעלות|מסוכן|הרשאות/ },
   { id: "general", label: "📦 כללי", match: /./ },
 ];
 function applySettingsTabs(wrap) {
-  const cards = [...wrap.children].filter((c) => c.classList?.contains("card"));
+  let cards = [...wrap.children].filter((c) => c.classList?.contains("card"));
   const counts = {};
+  // Without the "settings" permission a manager keeps only the personal cards
+  // (password, 2FA, notifications, language, permissions view).
+  const bizSettings = can("settings");
   cards.forEach((c) => {
     let cat = c.dataset.settingsCat;
     if (!cat) {
@@ -1268,8 +1283,13 @@ function applySettingsTabs(wrap) {
       cat = SETTINGS_TABS.find((t) => t.match.test(title)).id;
       c.dataset.settingsCat = cat;
     }
+    if (!bizSettings && cat !== "account" && !c.dataset.personal) {
+      c.remove();
+      return;
+    }
     counts[cat] = (counts[cat] || 0) + 1;
   });
+  cards = cards.filter((c) => c.isConnected);
   const tabs = SETTINGS_TABS.filter((t) => counts[t.id]);
   if (!tabs.find((t) => t.id === S.settingsTab)) S.settingsTab = tabs[0]?.id;
   cards.forEach((c) => c.classList.toggle("st-hidden", c.dataset.settingsCat !== S.settingsTab));

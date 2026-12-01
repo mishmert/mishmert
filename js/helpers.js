@@ -17,6 +17,7 @@
 // By Saturday (Jerusalem time), "next week" is basically tomorrow, so the
 // block-submission presets bump forward by one: "next week" becomes what used
 // to be "in two weeks", etc.
+import { can, isManager } from "./roles.js";
 import { israelNow } from "./utils.js";
 import { S } from "./state.js";
 export function _blockPresetBase() {
@@ -44,10 +45,19 @@ export const SA_NAV_FEATURE_MAP = {
   swaps: "swaps",
   swaps_nav: "swaps",
 };
+// Manager tabs that need a permission (see roles.js can()).
+export const NAV_PERM_MAP = {
+  employees: "employees",
+  qualifications: "employees",
+  vacations: "requests",
+  manager_blocks: "schedule",
+};
 export function filterNavByFeatures(tabsArr) {
   return tabsArr.filter((t) => {
     const key = SA_NAV_FEATURE_MAP[t.id];
-    return !key || isFeatureEnabled(key);
+    if (key && !isFeatureEnabled(key)) return false;
+    const perm = NAV_PERM_MAP[t.id];
+    return !perm || !isManager() || can(perm);
   });
 }
 

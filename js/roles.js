@@ -37,3 +37,27 @@ export function isManager() {
 export function isAdmin() {
   return S.profile?.role === "admin";
 }
+
+// The business owner ("מנהל ראשי") — always has every permission, and is the
+// only one who changes roles / permissions (enforced in the DB as well).
+export function isOwner() {
+  return !!S.user && !!S.business?.owner_id && S.business.owner_id === S.user.id;
+}
+// Manager permissions. profiles.permissions NULL = everything (the default for
+// managers who existed before permissions); otherwise only keys set to true.
+export const PERMS = [
+  {
+    id: "schedule",
+    label: "עריכת ופרסום סידור",
+    hint: "שיבוץ, שיבוץ אוטומטי, פרסום, הגשת חסימות בשם עובד",
+  },
+  { id: "requests", label: "אישור חופשות וחילופים", hint: "אישור או דחייה של בקשות עובדים" },
+  { id: "employees", label: "ניהול עובדים והזמנות", hint: "הוספה, עריכה, הזמנות, הגבלות וכשירות" },
+  { id: "settings", label: "הגדרות העסק", hint: "משמרות, שעות, דדליינים, תגיות" },
+];
+export function can(perm) {
+  if (!isManager()) return false;
+  if (isOwner()) return true;
+  const p = S.profile?.permissions;
+  return p == null || p[perm] === true;
+}

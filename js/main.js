@@ -41,7 +41,7 @@ import {
 import { $, _closeDialog, div, e, getWeekDates, israelNow, toast } from "./utils.js";
 import { viewLoading, viewLogin, viewMfaChallenge, viewMfaEnroll } from "./views-auth.js";
 import { checkAuth, viewPasswordReset } from "./router.js";
-import { isManager } from "./roles.js";
+import { can, isManager } from "./roles.js";
 // Authenticated-view modules are lazy-loaded via view-registry.js — they are
 // about 2/3 of the whole bundle and nothing shown pre-login references them.
 // These thin wrappers keep every call site below unchanged while routing each
@@ -65,7 +65,7 @@ const viewEmpSettings = (...a) => getView("viewEmpSettings")(...a);
 const viewManagerBlocks = (...a) => getView("viewManagerBlocks")(...a);
 const viewQualifications = (...a) => getView("viewQualifications")(...a);
 const viewSettings = (...a) => getView("viewSettings")(...a);
-import { filterNavByFeatures, fmtDate, isNavActive } from "./helpers.js";
+import { NAV_PERM_MAP, filterNavByFeatures, fmtDate, isNavActive } from "./helpers.js";
 import { DAYS } from "./constants.js";
 import { sendEmail } from "./audit.js";
 import { sb } from "./sb.js";
@@ -271,6 +271,9 @@ export function render() {
         )
       );
     }
+    // A manager without the permission for this screen (deep link, or the
+    // owner just took it away) lands on home instead.
+    if (isManager() && NAV_PERM_MAP[S.view] && !can(NAV_PERM_MAP[S.view])) S.view = "home";
     const main = div("main");
     // Entrance animation only when the screen actually changes — render() runs
     // on every state change, and re-animating then would feel jittery.
