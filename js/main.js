@@ -25,7 +25,8 @@
 // ══════════════════════════════════════════════════════
 // Side-effect import: initializes Sentry if VITE_SENTRY_DSN is set at build.
 // Loaded first so a crash in any later module import still gets reported.
-import { billingBanner, viewPlatform } from "./billing.js";
+import { billingBanner } from "./billing.js";
+import { viewPlatform } from "./platform.js";
 import { viewLanding } from "./landing.js";
 import { needsOnboarding, viewOnboarding, viewSetupPending } from "./onboarding.js";
 import { ic, hasIcon, iconizeEmoji } from "./icons.js";

@@ -4,15 +4,13 @@
 //                         and how to subscribe; other managers see the status).
 //  • billingBanner()   — strip at the top of the app when the trial is ending or
 //                         the subscription lapsed (managers only).
-//  • viewPlatform()    — the platform owner's screen (profiles.is_super_admin):
-//                         business METADATA only, via platform_businesses(), and
-//                         manual plan activation via platform_set_plan().
+//  The platform owner's screen lives in platform.js.
 //
 // Billing state lives on businesses (plan, subscription_status, trial_ends_at,
 // plan_expires_at); only the service role / platform functions may change it,
 // and has_perm() turns managers read-only once business_billing_ok() is false.
 // A payment provider plugs in later by writing those same columns from a
-// webhook; until then plans are activated manually from viewPlatform().
+// webhook; until then plans are activated manually from viewPlatform() (platform.js).
 
 "use strict";
 
@@ -24,7 +22,7 @@ import { isManager, isOwner } from "./roles.js";
 import { CONTACT_EMAIL } from "./landing.js";
 
 const DAY = 86400000;
-const fmtDate = (iso) => {
+export const fmtDate = (iso) => {
   if (!iso) return "—";
   const d = new Date(iso);
   return d.getDate() + "/" + (d.getMonth() + 1) + "/" + d.getFullYear();
@@ -43,7 +41,7 @@ export function loadPlans() {
   }
   return _plansPromise;
 }
-const planByCode = (c) => (_plans || []).find((p) => p.code === c);
+export const planByCode = (c) => (_plans || []).find((p) => p.code === c);
 
 // What the business can do right now — mirrors business_billing_ok() in SQL.
 export function billingState(b = S.business) {
@@ -201,145 +199,4 @@ export function billingCard() {
     )
   );
   return card;
-}
-
-// ── Platform owner ─────────────────────────────────────────────────────
-let _platform = null;
-let _platformLoading = false;
-async function loadPlatform() {
-  _platformLoading = true;
-  await loadPlans();
-  const { data, error } = await sb.rpc("platform_businesses");
-  if (error) {
-    toast("טעינה נכשלה — " + friendlyError(error), "err");
-    _platform = [];
-  } else _platform = data || [];
-  _platformLoading = false;
-  render();
-}
-
-async function setPlan(row, form) {
-  const plan = form.querySelector("[name=plan]").value;
-  const status = form.querySelector("[name=status]").value;
-  const until = form.querySelector("[name=until]").value;
-  const { error } = await sb.rpc("platform_set_plan", {
-    p_biz: row.id,
-    p_plan: plan,
-    p_status: status,
-    p_until: until ? new Date(until + "T23:59:59").toISOString() : null,
-  });
-  if (error) return toast("שמירה נכשלה — " + friendlyError(error), "err");
-  toast("עודכן ✓");
-  loadPlatform();
-}
-
-export function viewPlatform() {
-  const wrap = e("div", { class: "pl-wrap" });
-  wrap.appendChild(
-    pageHero({
-      icon: "🌐",
-      title: "פלטפורמה",
-      sub: "עסקים ומנויים — פרטי מנוי בלבד, בלי נתוני העסקים",
-      accent: "#3B82F6",
-    })
-  );
-  if (!S.profile?.is_super_admin) {
-    wrap.appendChild(e("div", { class: "card" }, "אין הרשאה"));
-    return wrap;
-  }
-  if (_platform === null) {
-    if (!_platformLoading) loadPlatform();
-    wrap.appendChild(e("div", { class: "card" }, "טוען…"));
-    return wrap;
-  }
-  const active = _platform.filter((r) => r.billing_ok).length;
-  wrap.appendChild(
-    e("div", { class: "pl-kpis" }, [
-      e("div", { class: "kpi" }, [
-        e("div", { class: "kpi-val" }, String(_platform.length)),
-        e("div", "עסקים"),
-      ]),
-      e("div", { class: "kpi" }, [
-        e("div", { class: "kpi-val" }, String(active)),
-        e("div", "פעילים"),
-      ]),
-      e("div", { class: "kpi" }, [
-        e(
-          "div",
-          { class: "kpi-val" },
-          String(_platform.reduce((n, r) => n + (r.employees || 0), 0))
-        ),
-        e("div", "משתמשים"),
-      ]),
-    ])
-  );
-  const planOpts = (_plans || []).map((p) => p.code);
-  _platform.forEach((r) => {
-    const st = billingState(r);
-    const form = e("div", { class: "pl-form" });
-    form.append(
-      e(
-        "select",
-        { class: "fi", name: "plan" },
-        planOpts.map((c) =>
-          e(
-            "option",
-            { value: c, selected: c === r.plan ? "selected" : null },
-            planByCode(c)?.name || c
-          )
-        )
-      ),
-      e(
-        "select",
-        { class: "fi", name: "status" },
-        [
-          ["trialing", "ניסיון"],
-          ["active", "פעיל"],
-          ["past_due", "תשלום בעיכוב"],
-          ["canceled", "בוטל"],
-        ].map(([s, l]) =>
-          e("option", { value: s, selected: s === r.subscription_status ? "selected" : null }, l)
-        )
-      ),
-      e("input", {
-        class: "fi",
-        type: "date",
-        name: "until",
-        value: (r.plan_expires_at || r.trial_ends_at || "").slice(0, 10),
-      }),
-      btn("btn-sm btn-sm-blue", "שמירה", () => setPlan(r, form))
-    );
-    wrap.appendChild(
-      e("div", { class: "card pl-row" }, [
-        e("div", { class: "pl-head" }, [
-          e("div", [
-            e("div", { class: "pl-name no-tr" }, r.name || "—"),
-            e(
-              "div",
-              { class: "se-hint no-tr" },
-              (r.owner_email || "") + " · נפתח " + fmtDate(r.created_at)
-            ),
-          ]),
-          e(
-            "span",
-            { class: "pl-badge " + (r.billing_ok ? "ok" : "bad") },
-            r.billing_ok ? "פעיל" : "חסום"
-          ),
-        ]),
-        e("div", { class: "pl-meta" }, [
-          e("span", "חבילה: " + (planByCode(r.plan)?.name || r.plan)),
-          e("span", "עובדים: " + r.employees),
-          e("span", r.onboarded ? "הוגדר" : "באשף"),
-          st.kind === "trial" ? e("span", "ניסיון עד " + fmtDate(r.trial_ends_at)) : null,
-          r.plan_expires_at ? e("span", "מנוי עד " + fmtDate(r.plan_expires_at)) : null,
-        ]),
-        form,
-      ])
-    );
-  });
-  return wrap;
-}
-
-export function platformTab() {
-  return S.profile?.is_super_admin ? [{ id: "platform", icon: "🌐", label: "פלטפורמה" }] : [];
 }

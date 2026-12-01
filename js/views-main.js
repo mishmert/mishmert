@@ -29,7 +29,7 @@
 // ── HEADER ──
 "use strict";
 
-import { platformTab } from "./billing.js";
+import { platformTab } from "./platform.js";
 import {
   STATIONS,
   shiftBaseLabel,
