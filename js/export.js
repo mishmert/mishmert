@@ -23,7 +23,31 @@
 // Parse a note into tags and free text
 "use strict";
 
-import { groupOf, idsInGroup, idsOfKind, kindOf } from "./shift-config.js";
+import {
+  groupOf,
+  idsInGroup,
+  idsOfKind,
+  kindOf,
+  roleById,
+  roleCoverage,
+  rolesEnabled,
+  JOB_ROLES,
+} from "./shift-config.js";
+
+// Job roles: {empId: roleId} seats of one cell from a roles map ("date|shift|emp").
+const _seats = (rolesData, date, shiftId, empIds) => {
+  const out = {};
+  empIds.forEach((id) => {
+    const r = rolesData?.[date + "|" + shiftId + "|" + id];
+    if (r) out[id] = r;
+  });
+  return out;
+};
+// Coverage of one cell for exports, or null (no roles in this shift).
+export const exportCoverage = (rolesData, date, shiftId, empIds) =>
+  rolesEnabled()
+    ? roleCoverage(shiftId, empIds, getEmp, _seats(rolesData, date, shiftId, empIds))
+    : null;
 import { S } from "./state.js";
 import { sb } from "./sb.js";
 import { DAYS, SHIFTS, getShiftsForDate } from "./constants.js";
@@ -51,6 +75,7 @@ export async function loadWeekDataForExport(offset, weekStart) {
   let scheduleData = S.schedule;
   let notesData = S.assignmentNotes;
   let hoursData = S.customHours;
+  let rolesData = S.assignRoles || {};
   if (offset !== S.weekOffset) {
     const { data: sched } = await sb
       .from("schedules")
@@ -58,14 +83,15 @@ export async function loadWeekDataForExport(offset, weekStart) {
       .eq("business_id", S.profile.business_id)
       .eq("week_start", weekStart)
       .maybeSingle();
+    scheduleData = {};
+    notesData = {};
+    hoursData = {};
+    rolesData = {};
     if (sched) {
       const { data: assigns } = await sb
         .from("assignments")
         .select("*")
         .eq("schedule_id", sched.id);
-      scheduleData = {};
-      notesData = {};
-      hoursData = {};
       (assigns || []).forEach((a) => {
         if (!scheduleData[a.date]) scheduleData[a.date] = {};
         if (!scheduleData[a.date][a.shift]) scheduleData[a.date][a.shift] = [];
@@ -74,14 +100,11 @@ export async function loadWeekDataForExport(offset, weekStart) {
         if (a.note) notesData[key] = a.note;
         if (a.custom_start && a.custom_end)
           hoursData[key] = { start: a.custom_start, end: a.custom_end };
+        if (a.role_id) rolesData[key] = a.role_id;
       });
-    } else {
-      scheduleData = {};
-      notesData = {};
-      hoursData = {};
     }
   }
-  return { scheduleData, notesData, hoursData };
+  return { scheduleData, notesData, hoursData, rolesData };
 }
 
 // Build just the inner content (no <html>/<head>/<body>) of the schedule table —
@@ -96,7 +119,14 @@ export function escHtml(s) {
     .replace(/'/g, "&#39;");
 }
 
-export function buildScheduleTableInnerHTML(wd, scheduleData, notesData, hoursData, weekLabel) {
+export function buildScheduleTableInnerHTML(
+  wd,
+  scheduleData,
+  notesData,
+  hoursData,
+  weekLabel,
+  rolesData = S.assignRoles
+) {
   let html = `<div id="wa-export-root" style="font-family:Heebo,Arial,sans-serif;direction:rtl;padding:20px;color:#1a1a2e;background:white;width:fit-content;">
 <style>
   #wa-export-root h1{font-weight:900;font-size:22px;margin-bottom:4px}
@@ -117,6 +147,8 @@ export function buildScheduleTableInnerHTML(wd, scheduleData, notesData, hoursDa
   #wa-export-root .tag{display:inline-block;background:#DBEAFE;color:#1E40AF;border-radius:3px;padding:1px 5px;margin:1px;font-size:9px;font-weight:600}
   #wa-export-root .hours{font-size:9px;color:#666;display:block;margin-top:1px}
   #wa-export-root .note{font-size:9px;color:#92400E;font-style:italic;display:block;margin-top:1px}
+  #wa-export-root .role-h{font-size:9px;font-weight:800;text-align:right;margin:3px 0 1px;padding-right:4px}
+  #wa-export-root .miss{font-size:9px;font-weight:800;color:#B91C1C;display:block;margin-top:2px}
 </style>
 <h1>סידור עבודה — ${escHtml(S.business?.name || "ניהול משמרות")}</h1>
 <div class="sub">${escHtml(weekLabel)}</div>
@@ -137,12 +169,29 @@ export function buildScheduleTableInnerHTML(wd, scheduleData, notesData, hoursDa
       const shForDay = getShiftsForDate(date).find((s) => s.id === sh.id) || sh;
       const dayHours = shForDay.start + "–" + shForDay.end;
       const genericHours = sh.start + "–" + sh.end;
-      const empIds = scheduleData[date]?.[sh.id] || [];
+      let empIds = scheduleData[date]?.[sh.id] || [];
+      // Job roles: people grouped by the role they sit in, with a heading per role.
+      const cov = exportCoverage(rolesData, date, sh.id, empIds);
+      const roleIdx = (id) => {
+        const r = cov?.roleOf[id];
+        const i = r ? JOB_ROLES.findIndex((x) => x.id === r) : -1;
+        return i < 0 ? 999 : i;
+      };
+      if (cov) empIds = [...empIds].sort((a, b) => roleIdx(a) - roleIdx(b));
+      let lastRole;
       html += "<td>";
       if (empIds.length === 0) {
         html += '<span class="empty">—</span>';
       } else {
         empIds.forEach((id) => {
+          if (cov) {
+            const rid = cov.roleOf[id] || null;
+            if (rid !== lastRole) {
+              lastRole = rid;
+              const r = roleById(rid);
+              html += `<div class="role-h" style="color:${r ? escHtml(r.color) : "#64748B"}">${escHtml(r ? r.name : "כללי")}</div>`;
+            }
+          }
           const emp = getEmp(id);
           const key = date + "|" + sh.id + "|" + id;
           const ch = hoursData[key];
@@ -161,6 +210,8 @@ export function buildScheduleTableInnerHTML(wd, scheduleData, notesData, hoursDa
           html += `</div>`;
         });
       }
+      if (cov?.missing.length)
+        html += `<span class="miss">חסר: ${escHtml(cov.missing.map((m) => m.role.name + (m.n > 1 ? " ×" + m.n : "")).join(", "))}</span>`;
       html += "</td>";
     });
     html += "</tr>";
@@ -231,7 +282,10 @@ export async function exportMyShiftsToCalendar(empId, weekOffsetParam) {
       if ((S.schedule[date]?.[sh.id] || []).includes(empId)) {
         const ch = S.customHours[date + "|" + sh.id + "|" + empId];
         const noteInfo = _parseNote(S.assignmentNotes[date + "|" + sh.id + "|" + empId]);
-        myShifts.push({ date, sh, ch, noteInfo });
+        const role = rolesEnabled()
+          ? roleById(S.assignRoles?.[date + "|" + sh.id + "|" + empId])
+          : null;
+        myShifts.push({ date, sh, ch, noteInfo, role });
       }
     });
   });
@@ -362,6 +416,7 @@ export async function exportMyShiftsToCalendar(empId, weekOffsetParam) {
 
     // Build description with extras
     let descLines = [];
+    if (item.role) descLines.push("תפקיד: " + item.role.name);
     if (item.noteInfo.tags.length > 0)
       descLines.push("מערכות/תפקיד: " + item.noteInfo.tags.join(", "));
     if (item.noteInfo.text) descLines.push("הערה: " + item.noteInfo.text);
@@ -380,7 +435,10 @@ export async function exportMyShiftsToCalendar(empId, weekOffsetParam) {
     ics += "DTSTAMP:" + nowStamp + "\r\n";
     ics += "DTSTART:" + dtStart + "\r\n";
     ics += "DTEND:" + dtEnd + "\r\n";
-    ics += "SUMMARY:" + escICS("משמרת " + item.sh.label) + "\r\n";
+    ics +=
+      "SUMMARY:" +
+      escICS("משמרת " + item.sh.label + (item.role ? " · " + item.role.name : "")) +
+      "\r\n";
     if (desc) ics += "DESCRIPTION:" + escICS(desc) + "\r\n";
     // Honor the employee's reminder preference instead of hardcoded 2h.
     const reminderMin = targetEmp?.shift_reminder_minutes;
@@ -436,8 +494,18 @@ export async function exportSchedulePDF(weekOffsetParam) {
   const weekStart = wd[0];
   const weekLabel = fmtDate(wd[0]) + " — " + fmtDate(wd[6]);
 
-  const { scheduleData, notesData, hoursData } = await loadWeekDataForExport(offset, weekStart);
-  const innerHtml = buildScheduleTableInnerHTML(wd, scheduleData, notesData, hoursData, weekLabel);
+  const { scheduleData, notesData, hoursData, rolesData } = await loadWeekDataForExport(
+    offset,
+    weekStart
+  );
+  const innerHtml = buildScheduleTableInnerHTML(
+    wd,
+    scheduleData,
+    notesData,
+    hoursData,
+    weekLabel,
+    rolesData
+  );
 
   let html = `<!DOCTYPE html><html dir="rtl" lang="he">
 <head><meta charset="UTF-8">
@@ -529,8 +597,18 @@ export async function exportScheduleWhatsApp(weekOffsetParam) {
     return;
   }
 
-  const { scheduleData, notesData, hoursData } = await loadWeekDataForExport(offset, weekStart);
-  const innerHtml = buildScheduleTableInnerHTML(wd, scheduleData, notesData, hoursData, weekLabel);
+  const { scheduleData, notesData, hoursData, rolesData } = await loadWeekDataForExport(
+    offset,
+    weekStart
+  );
+  const innerHtml = buildScheduleTableInnerHTML(
+    wd,
+    scheduleData,
+    notesData,
+    hoursData,
+    weekLabel,
+    rolesData
+  );
 
   // Render the table off-screen (not display:none — html2canvas needs real layout)
   const wrapper = document.createElement("div");
@@ -597,40 +675,11 @@ export async function exportScheduleCSV(weekOffsetParam) {
   const wd = getWeekDates(offset);
   const weekStart = wd[0];
 
-  // Load schedule data + notes + customHours for the selected week
-  let scheduleData = S.schedule;
-  let notesData = S.assignmentNotes;
-  let hoursData = S.customHours;
-  if (offset !== S.weekOffset) {
-    const { data: sched } = await sb
-      .from("schedules")
-      .select("id")
-      .eq("business_id", S.profile.business_id)
-      .eq("week_start", weekStart)
-      .maybeSingle();
-    if (sched) {
-      const { data: assigns } = await sb
-        .from("assignments")
-        .select("*")
-        .eq("schedule_id", sched.id);
-      scheduleData = {};
-      notesData = {};
-      hoursData = {};
-      (assigns || []).forEach((a) => {
-        if (!scheduleData[a.date]) scheduleData[a.date] = {};
-        if (!scheduleData[a.date][a.shift]) scheduleData[a.date][a.shift] = [];
-        scheduleData[a.date][a.shift].push(a.employee_id);
-        const key = a.date + "|" + a.shift + "|" + a.employee_id;
-        if (a.note) notesData[key] = a.note;
-        if (a.custom_start && a.custom_end)
-          hoursData[key] = { start: a.custom_start, end: a.custom_end };
-      });
-    } else {
-      scheduleData = {};
-      notesData = {};
-      hoursData = {};
-    }
-  }
+  // Load schedule data + notes + customHours (+ role seats) for the selected week
+  const { scheduleData, notesData, hoursData, rolesData } = await loadWeekDataForExport(
+    offset,
+    weekStart
+  );
 
   let csv =
     "\u05de\u05e9\u05de\u05e8\u05ea,\u05e9\u05e2\u05d5\u05ea," +
@@ -653,19 +702,25 @@ export async function exportScheduleCSV(weekOffsetParam) {
       if (empIds.length === 0) {
         row.push("—");
       } else {
-        // For each employee, format: "Name [07:00-15:00] {Cortex, EDR} (note)"
+        // For each employee, format: "Name (role) [07:00-15:00] {Cortex, EDR} (note)"
+        const cov = exportCoverage(rolesData, date, sh.id, empIds);
         const empStrs = empIds.map((id) => {
           const emp = getEmp(id);
           const key = date + "|" + sh.id + "|" + id;
           const ch = hoursData[key];
           const noteInfo = _parseNote(notesData[key]);
           let str = emp?.name || "?";
+          if (cov) str += " — " + (roleById(cov.roleOf[id])?.name || "כללי");
           if (ch) str += " [" + ch.start + "-" + ch.end + "]";
           else if (dayDefaultHours !== genericDefaultHours) str += " [" + dayDefaultHours + "]";
           if (noteInfo.tags.length > 0) str += " {" + noteInfo.tags.join(", ") + "}";
           if (noteInfo.text) str += " (" + noteInfo.text + ")";
           return str;
         });
+        if (cov?.missing.length)
+          empStrs.push(
+            "חסר: " + cov.missing.map((m) => m.role.name + (m.n > 1 ? " ×" + m.n : "")).join(", ")
+          );
         row.push(empStrs.join(" + "));
       }
     });

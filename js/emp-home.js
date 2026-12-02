@@ -16,7 +16,7 @@
 // The calendar-reminder preference that used to sit at the top of this screen
 // now lives in the employee settings view (views-secondary.js).
 
-import { isNightShift } from "./shift-config.js";
+import { isNightShift, roleById, rolesEnabled } from "./shift-config.js";
 import { ic } from "./icons.js";
 import { S } from "./state.js";
 import { sb } from "./sb.js";
@@ -81,7 +81,7 @@ function preloadUpcoming(emp) {
       if (schedIds.length === 0) return;
       const { data: assigns } = await sb
         .from("assignments")
-        .select("date,shift,employee_id,custom_start,custom_end")
+        .select("date,shift,employee_id,custom_start,custom_end,role_id")
         .in("schedule_id", schedIds)
         .eq("employee_id", emp.id);
       let changed = false;
@@ -92,6 +92,8 @@ function preloadUpcoming(emp) {
           S.schedule[a.date][a.shift].push(a.employee_id);
           changed = true;
         }
+        if (a.role_id)
+          (S.assignRoles ||= {})[a.date + "|" + a.shift + "|" + a.employee_id] = a.role_id;
         if (a.custom_start && a.custom_end) {
           S.customHours[a.date + "|" + a.shift + "|" + a.employee_id] = {
             start: a.custom_start.slice(0, 5),
@@ -221,7 +223,18 @@ function nextShiftCard(emp) {
         ),
       ]),
       e("div", { class: "eh-next-main" }, [
-        e("div", { class: "eh-next-label", style: `color:${c}` }, next.shift.label),
+        e("div", { class: "eh-next-label", style: `color:${c}` }, [
+          next.shift.label,
+          // Job roles: my seat in this shift
+          (() => {
+            const r = rolesEnabled()
+              ? roleById(S.assignRoles?.[next.date + "|" + next.shift.id + "|" + emp.id])
+              : null;
+            return r
+              ? e("span", { class: "rl-tag no-tr eh-role", style: "--rc:" + r.color }, r.name)
+              : null;
+          })(),
+        ]),
         e("div", { class: "eh-next-hours" }, next.start + "–" + next.end),
       ]),
       e("div", { class: "eh-next-count", style: `border-color:${rgba(c, 0.22)}` }, [

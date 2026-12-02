@@ -3950,6 +3950,22 @@ export async function cancelApprovedVacation(vac) {
 }
 
 // ── SWAPS ──
+// Job roles: the person who takes a shift takes the seat (role) with it.
+function moveSeat(date, shift, fromEmp, toEmp) {
+  const from = date + "|" + shift + "|" + fromEmp;
+  const r = S.assignRoles?.[from];
+  if (!r) return;
+  delete S.assignRoles[from];
+  S.assignRoles[date + "|" + shift + "|" + toEmp] = r;
+}
+// The seat someone has in a shift (null without roles).
+function seatOf(date, shiftId, empId) {
+  const cov = cellCoverage(date, shiftId, S.schedule[date]?.[shiftId] || [], getEmp);
+  return cov ? cov.roleOf[empId] || null : null;
+}
+// Can this person sit in that seat? (no seat / no roles → yes)
+const canTakeSeat = (empId, seat) => !seat || empRoleIds(getEmp(empId)).includes(seat);
+
 export async function processManagerDecision(swap, isApproved, rejectReason) {
   if (isApproved) {
     // אימות אחרון לפני אישור בסידור
@@ -3985,11 +4001,13 @@ export async function processManagerDecision(swap, isApproved, rejectReason) {
       if (empsA) {
         const i = empsA.indexOf(swap.giver_id);
         if (i > -1) empsA[i] = swap.taker_id;
+        moveSeat(swap.date, swap.shift, swap.giver_id, swap.taker_id);
       }
       const empsB = S.schedule[swap.target_date]?.[swap.target_shift];
       if (empsB) {
         const i = empsB.indexOf(swap.taker_id);
         if (i > -1) empsB[i] = swap.giver_id;
+        moveSeat(swap.target_date, swap.target_shift, swap.taker_id, swap.giver_id);
       }
     } else if (swap.giver_id) {
       // מסירת משמרת
@@ -4002,6 +4020,7 @@ export async function processManagerDecision(swap, isApproved, rejectReason) {
       if (emps) {
         const i = emps.indexOf(swap.giver_id);
         if (i > -1) emps[i] = swap.taker_id;
+        moveSeat(swap.date, swap.shift, swap.giver_id, swap.taker_id);
       }
     } else {
       // הצטרפות למשמרת
@@ -4781,6 +4800,9 @@ export function viewSwaps(forceEmployee, hideTitle) {
                   const [myDate, myShiftId] = S.swapMyShift.split("|");
                   if (checkShiftConflict(date, sh.id, myEmpId, myDate, myShiftId)) return;
                   if (checkShiftConflict(myDate, myShiftId, empId, date, sh.id)) return;
+                  // Job roles: each must be able to sit in the other's seat.
+                  if (!canTakeSeat(empId, seatOf(myDate, myShiftId, myEmpId))) return;
+                  if (!canTakeSeat(myEmpId, seatOf(date, sh.id, empId))) return;
                   otherShifts.push({ date, shift: sh, empId });
                 }
               });
@@ -4987,8 +5009,11 @@ export function viewSwaps(forceEmployee, hideTitle) {
           )
         );
 
+        const mySeat = seatOf(hDate, hShiftId, myEmpId);
         const eligible = schedulableEmployees().filter((emp) => {
           if (emp.id === myEmpId) return false;
+          // Job roles: only someone who can sit in my seat.
+          if (!canTakeSeat(emp.id, mySeat)) return false;
           return !checkShiftConflict(hDate, hShiftId, emp.id);
         });
 

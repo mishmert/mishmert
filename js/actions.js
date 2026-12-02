@@ -24,7 +24,7 @@
 // Cross-week schedule cache for conflict checks
 "use strict";
 
-import { groupOf, idsOfKind, kindOf } from "./shift-config.js";
+import { cellCoverage, groupOf, idsOfKind, kindOf, roleById } from "./shift-config.js";
 import { S, clearPersistedAvailDraft } from "./state.js";
 import { sb } from "./sb.js";
 import { getEmp } from "./memo.js";
@@ -447,6 +447,7 @@ export function buildFullScheduleData(wd) {
       holiday: typeof getHoliday === "function" ? getHoliday(date) : null,
       shifts: dayShifts.map((sh) => {
         const empIds = S.schedule[date]?.[sh.id] || [];
+        const cov = cellCoverage(date, sh.id, empIds, getEmp);
         return {
           label: sh.label,
           hours: sh.start + "–" + sh.end,
@@ -471,8 +472,11 @@ export function buildFullScheduleData(wd) {
               } else {
                 freeText = note;
               }
+              const role = cov ? roleById(cov.roleOf[empId]) : null;
               return {
-                name: emp.name,
+                // Job roles: the seat goes next to the name ("דנה (בודק)").
+                name: emp.name + (role ? " (" + role.name + ")" : ""),
+                role: role ? role.name : null,
                 // Always include the hours — use custom if set, else the shift's day-specific default.
                 hours: ch ? ch.start + "-" + ch.end : sh.start + "-" + sh.end,
                 customHours: ch ? ch.start + "-" + ch.end : null,
@@ -646,13 +650,16 @@ export async function publishWeek(type) {
           } else {
             freeText = note;
           }
+          const seatCov = cellCoverage(date, sh.id, S.schedule[date]?.[sh.id] || [], getEmp);
+          const seat = seatCov ? roleById(seatCov.roleOf[emp.id]) : null;
           myShifts.push({
             day: DAYS[dt.getDay()] + " " + dt.getDate(),
             date: date, // YYYY-MM-DD — needed for .ics calendar attachment
             startTime: startTime, // HH:MM
             endTime: endTime, // HH:MM
             shiftId: sh.id, // morning / morning2 / afternoon / night — part of .ics UID
-            label: sh.label,
+            label: sh.label + (seat ? " · " + seat.name : ""),
+            role: seat ? seat.name : null,
             hours: startTime + "–" + endTime,
             color: sh.color,
             tags: tags,

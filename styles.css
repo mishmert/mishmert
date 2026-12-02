@@ -7269,3 +7269,9 @@ svg.ei.lu-triangle-alert {
 .rl-tab .rl-sec-n {
   font-size: 11px;
 }
+.eh-role {
+  font-size: 12px;
+  padding: 3px 8px;
+  margin-inline-start: 8px;
+  vertical-align: middle;
+}
