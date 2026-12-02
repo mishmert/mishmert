@@ -25,6 +25,7 @@
 import { shiftEditorCard } from "./shift-editor.js";
 import { managersCard } from "./managers-card.js";
 import { billingCard } from "./billing.js";
+import { featuresCard } from "./features-card.js";
 import {
   blockOptionsFor,
   blockOptionsForDow,
@@ -741,7 +742,8 @@ export function viewSettings() {
       { style: "width:100%;margin-top:8px" }
     )
   );
-  wrap.appendChild(qualCard);
+  // SOC-style feature: shown only when the business turned it on (🧩 תכונות).
+  if (isFeatureEnabled("qualifications")) wrap.appendChild(qualCard);
 
   // ─── Systems / Tags Management ───
   const sysCard = div("card", [e("div", { class: "card-title" }, "🏷️ מערכות / תגיות להערות")]);
@@ -848,7 +850,9 @@ export function viewSettings() {
     )
   );
   sysCard.appendChild(sysInputRow);
-  wrap.appendChild(sysCard);
+  if (isFeatureEnabled("qualifications")) wrap.appendChild(sysCard);
+
+  wrap.appendChild(featuresCard());
 
   // Export
   const expCard = div("card", [e("div", { class: "card-title" }, "📤 ייצוא סידור")]);

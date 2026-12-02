@@ -2262,7 +2262,7 @@ export function viewCellEditor(date, shiftId) {
             });
 
             // System chips picker
-            const systems = S.systems || [];
+            const systems = isFeatureEnabled("qualifications") ? S.systems || [] : [];
             if (systems.length > 0) {
               editorDiv.appendChild(
                 e(

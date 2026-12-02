@@ -2366,4 +2366,29 @@ export const DICT = {
   ],
   "יום שלישי, ערב": ["Tuesday, evening", "Вторник, вечер"],
   צהריים: ["Noon", "Обед"],
+  "🧩 תכונות": ["🧩 Features", "🧩 Функции"],
+  "הפעילו רק את מה שהעסק שלכם צריך. תכונה כבויה נעלמת מהתפריט ומההגדרות, והנתונים שלה נשמרים": [
+    "Turn on only what your business needs. A disabled feature disappears from the menu and settings, and its data is kept",
+    "Включайте только то, что нужно вашему бизнесу. Отключённая функция исчезает из меню и настроек, её данные сохраняются",
+  ],
+  "כשירות ותגיות מערכות": ["Qualifications & system tags", "Квалификации и теги систем"],
+  "מעקב אחרי עובדים שהוסמכו למערכות או למשמרות, ומתי ההסמכה פגה. מתאים בעיקר למוקדים וחדרי בקרה": [
+    "Track who is certified on systems or shifts, and when it expires. Mostly for control rooms and call centers",
+    "Учёт сотрудников, допущенных к системам или сменам, и срока допуска. В основном для диспетчерских и колл-центров",
+  ],
+  "עובדים מבקשים להחליף או למסור משמרת, והמנהל מאשר": [
+    "Employees ask to swap or give away a shift, and the manager approves",
+    "Сотрудники просят поменяться или отдать смену, менеджер одобряет",
+  ],
+  "עובדים מוסיפים את המשמרות שלהם ליומן בטלפון": [
+    "Employees add their shifts to their phone calendar",
+    "Сотрудники добавляют свои смены в календарь телефона",
+  ],
+  "התראות לטלפון על סידור שפורסם, אישורים ובקשות": [
+    "Phone notifications for published schedules, approvals and requests",
+    "Уведомления на телефон о публикации графика, одобрениях и запросах",
+  ],
+  "התכונה הופעלה": ["Feature turned on", "Функция включена"],
+  "התכונה כובתה": ["Feature turned off", "Функция отключена"],
+  תכונות: ["Features", "Функции"],
 };

@@ -69,7 +69,13 @@ const viewEmpSettings = (...a) => getView("viewEmpSettings")(...a);
 const viewManagerBlocks = (...a) => getView("viewManagerBlocks")(...a);
 const viewQualifications = (...a) => getView("viewQualifications")(...a);
 const viewSettings = (...a) => getView("viewSettings")(...a);
-import { NAV_PERM_MAP, filterNavByFeatures, fmtDate, isNavActive } from "./helpers.js";
+import {
+  NAV_PERM_MAP,
+  filterNavByFeatures,
+  fmtDate,
+  isFeatureEnabled,
+  isNavActive,
+} from "./helpers.js";
 import { DAYS } from "./constants.js";
 import { sendEmail } from "./audit.js";
 import { sb } from "./sb.js";
@@ -291,6 +297,7 @@ export function render() {
     // A manager without the permission for this screen (deep link, or the
     // owner just took it away) lands on home instead.
     if (isManager() && NAV_PERM_MAP[S.view] && !can(NAV_PERM_MAP[S.view])) S.view = "home";
+    if (S.view === "qualifications" && !isFeatureEnabled("qualifications")) S.view = "home";
     const main = div("main");
     // Entrance animation only when the screen actually changes — render() runs
     // on every state change, and re-animating then would feel jittery.
@@ -328,7 +335,8 @@ export function render() {
     } else if (S.view === "emp_settings") main.appendChild(viewEmpSettings());
     else if (S.view === "empview") main.appendChild(viewEmpView());
     else if (S.view === "settings") main.appendChild(viewSettings());
-    else if (S.view === "qualifications" && isManager()) main.appendChild(viewQualifications());
+    else if (S.view === "qualifications" && isManager() && isFeatureEnabled("qualifications"))
+      main.appendChild(viewQualifications());
     else if (S.view === "analytics" && isManager()) main.appendChild(viewAnalytics());
     else if (S.view === "platform" && S.profile?.is_super_admin) main.appendChild(viewPlatform());
 

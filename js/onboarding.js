@@ -36,6 +36,7 @@ const INDUSTRIES = [
     id: "soc",
     icon: "🖥️",
     label: "מוקד / חדר בקרה",
+    quals: true, // qualifications on (תכונות)
     days: [0, 1, 2, 3, 4, 5, 6],
     weekend: [5, 6],
     mode: "24",
@@ -876,6 +877,12 @@ async function create() {
       },
       deadline_day: w.deadlineOn ? w.deadlineDay : null,
       deadline_time: w.deadlineOn ? w.deadlineTime : null,
+      // Optional features: qualifications only for control-room style
+      // businesses; the owner can change it later in Settings → תכונות.
+      enabled_features: {
+        ...(S.business.enabled_features || {}),
+        qualifications: !!INDUSTRIES.find((i) => i.id === w.industry)?.quals,
+      },
       config_version: 2,
       onboarded_at: new Date().toISOString(),
     };
