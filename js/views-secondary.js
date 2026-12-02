@@ -26,6 +26,7 @@ import { shiftEditorCard } from "./shift-editor.js";
 import { managersCard } from "./managers-card.js";
 import { billingCard } from "./billing.js";
 import { featuresCard } from "./features-card.js";
+import { rolesCard } from "./roles-card.js";
 import {
   blockOptionsFor,
   blockOptionsForDow,
@@ -258,6 +259,8 @@ export function viewSettings() {
 
   // Shifts, hours and headcounts. config_version 2 businesses get the generic
   // editor (shift-editor.js); the SOC-era cards stay for config_version 1.
+  if (isConfigV2() && S.business?.enabled_features?.job_roles === true)
+    wrap.appendChild(rolesCard());
   if (isConfigV2()) wrap.appendChild(shiftEditorCard());
   else appendLegacyShiftCards(wrap);
   if (!S.settingsData) S.settingsData = {};

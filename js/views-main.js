@@ -36,6 +36,13 @@ import {
   stationById,
   stationOf,
   stationsEnabled,
+  SHIFT_META,
+  stWord,
+  rolesEnabled,
+  JOB_ROLES,
+  roleCoverage,
+  roleById,
+  empRoleIds,
   writableShift,
   blockOptionsFor,
   blockOptionsForDow,
@@ -1197,6 +1204,10 @@ export function viewSchedule() {
     return wrap;
   }
 
+  // Branches / stations: show one or all
+  const stBar = stationFilterBar();
+  if (stBar) wrap.appendChild(stBar);
+
   // Grid
   const gridCard = div("card", [], { style: "padding:8px;overflow:hidden;max-width:100%" });
   const gridWrap = div("sched-wrap");
@@ -1333,7 +1344,7 @@ export function viewSchedule() {
   }
 
   let _lastStation = undefined;
-  SHIFTS.forEach((shift) => {
+  SHIFTS.filter(inStationFilter).forEach((shift) => {
     // Businesses with stations: a header row above each station's shifts.
     if (stationsEnabled()) {
       const sid = stationOf(shift.id);
@@ -1345,7 +1356,7 @@ export function viewSchedule() {
             e(
               "td",
               { colspan: String(wdDisplay.length + 1), class: "no-tr" },
-              st ? st.name : "כל העמדות"
+              st ? st.name : "כל ה" + stWord(true)
             ),
           ])
         );
@@ -1547,6 +1558,7 @@ export function viewSchedule() {
         };
       }
       const td = e("td", tdProps);
+      const cov = roleCoverage(shift.id, empIds, getEmp);
       if (empIds.length === 0) {
         td.appendChild(div("cell-empty", ["ריק"]));
       } else {
@@ -1618,6 +1630,7 @@ export function viewSchedule() {
                 ""
               ),
               e("span", { style: "font-weight:700" }, emp.name.split(" ")[0]),
+              roleTag(cov, empId),
             ]),
             // Hours row — always visible. direction:ltr keeps "07:00-15:00" from reversing
             // to "15:00-07:00" inside the RTL app frame.
@@ -1643,6 +1656,8 @@ export function viewSchedule() {
           td.appendChild(chip);
         });
       }
+      const miss = roleMissing(cov);
+      if (miss) td.appendChild(miss);
       row.appendChild(td);
     });
     tbody.appendChild(row);
@@ -1660,6 +1675,50 @@ export function viewSchedule() {
   // Workload
   wrap.appendChild(viewWorkload(wd));
   return wrap;
+}
+
+// Stations / branches filter for the schedule (S.stationFilter = id | null).
+// A shift without a station ("כל הסניפים") always shows.
+function inStationFilter(shift) {
+  if (!stationsEnabled() || !S.stationFilter || !stationById(S.stationFilter)) return true;
+  const sid = stationOf(shift.id);
+  return !sid || sid === S.stationFilter;
+}
+function stationFilterBar() {
+  if (!stationsEnabled() || STATIONS.length < 2) return null;
+  const cur = stationById(S.stationFilter) ? S.stationFilter : null;
+  const chip = (id, label) =>
+    e(
+      "button",
+      {
+        type: "button",
+        class: "stf-chip" + (cur === id ? " on" : "") + (id ? " no-tr" : ""),
+        onclick: () => {
+          S.stationFilter = id;
+          S.selectedCell = null;
+          render();
+        },
+      },
+      label
+    );
+  return e("div", { class: "stf-bar" }, [
+    chip(null, "כל ה" + stWord(true)),
+    ...STATIONS.map((st) => chip(st.id, st.name)),
+  ]);
+}
+
+// Job roles: the role a person fills in a shift (derived), and what is missing.
+function roleTag(cov, empId) {
+  const r = cov && roleById(cov.roleOf[empId]);
+  return r ? e("span", { class: "rl-tag no-tr", style: "--rc:" + r.color }, r.name) : null;
+}
+function roleMissing(cov) {
+  if (!cov || !cov.missing.length) return null;
+  return e(
+    "div",
+    { class: "rl-miss" },
+    "חסר: " + cov.missing.map((m) => m.role.name + (m.n > 1 ? " ×" + m.n : "")).join(", ")
+  );
 }
 
 export function viewScheduleDayMobile(wd) {
@@ -1863,7 +1922,9 @@ export function viewScheduleDayMobile(wd) {
   }
 
   // Shifts for this day
-  const dayShifts = getShiftsForDate(date);
+  const stBarM = stationFilterBar();
+  if (stBarM) wrap.appendChild(stBarM);
+  const dayShifts = getShiftsForDate(date).filter(inStationFilter);
   dayShifts.forEach((shift) => {
     const empIds = S.schedule[date]?.[shift.id] || [];
     const isSel = S.selectedCell?.date === date && S.selectedCell?.shift === shift.id;
@@ -1898,6 +1959,7 @@ export function viewScheduleDayMobile(wd) {
 
     // Employees in this shift
     const empsDiv = e("div", { class: "sched-day-shift-emps" });
+    const cov = roleCoverage(shift.id, empIds, getEmp);
     if (empIds.length === 0) {
       empsDiv.appendChild(
         e("div", { style: "color:var(--c-line2);font-size:12px;font-style:italic" }, "— ריק —")
@@ -1947,6 +2009,7 @@ export function viewScheduleDayMobile(wd) {
                   ""
                 ),
                 e("span", { style: "font-weight:700;font-size:13px;color:" + col }, emp.name),
+                roleTag(cov, empId),
               ]),
               ch
                 ? e(
@@ -1986,6 +2049,8 @@ export function viewScheduleDayMobile(wd) {
         );
       });
     }
+    const missM = roleMissing(cov);
+    if (missM) empsDiv.appendChild(missM);
     shiftRow.appendChild(empsDiv);
     dayCard.appendChild(shiftRow);
   });
@@ -2006,6 +2071,20 @@ export function viewCellEditor(date, shiftId) {
   editor.appendChild(
     e("div", { class: "cell-editor-title" }, `✏️ ${shift.label} — ${fmtDate(date)}`)
   );
+  // Job roles: what this shift asks for, and what is still missing.
+  const cellCov = roleCoverage(shiftId, assignedIds, getEmp);
+  if (cellCov) {
+    const rc = SHIFT_META[shiftId]?.roleCounts || {};
+    editor.appendChild(
+      e("div", { class: "rl-need" }, [
+        e("span", "דרושים: "),
+        ...JOB_ROLES.filter((r) => +rc[r.id] > 0).map((r) =>
+          e("span", { class: "rl-tag no-tr", style: "--rc:" + r.color }, r.name + " ×" + rc[r.id])
+        ),
+        roleMissing(cellCov),
+      ])
+    );
+  }
 
   const btnWrap = e("div");
   schedulableEmployees().forEach((emp, idx) => {
@@ -2185,6 +2264,12 @@ export function viewCellEditor(date, shiftId) {
       [
         e("span", { style: `width:7px;height:7px;border-radius:50%;background:${col}` }, ""),
         e("span", {}, emp.name),
+        ...(cellCov
+          ? empRoleIds(emp)
+              .map(roleById)
+              .filter(Boolean)
+              .map((r) => e("span", { class: "rl-dot", style: "--rc:" + r.color, title: r.name }))
+          : []),
         onVac ? e("span", { style: "font-size:11px", title: vacLabel }, vacIcon) : null,
         isBlocked && !onVac
           ? e("span", { style: "font-size:11px", title: "חסם משמרת זו" }, "🚫")
@@ -6422,6 +6507,8 @@ export function viewConstraintsModal() {
   let localFixedShifts = JSON.parse(JSON.stringify(emp.fixed_shifts || {}));
   // Stations this employee works (null = all). Only shown for businesses with stations.
   let localStations = Array.isArray(emp.station_ids) ? [...emp.station_ids] : null;
+  // Job roles this employee can fill (only for businesses using roles).
+  let localRoles = Array.isArray(emp.job_role_ids) ? [...emp.job_role_ids] : [];
   let localExcludeFrom = emp.exclude_from || null;
   let localExcludeTo = emp.exclude_to || null;
   let localExcludeReason = emp.exclude_reason || "";
@@ -6548,11 +6635,11 @@ export function viewConstraintsModal() {
     // ── Stations ──
     if (stationsEnabled()) {
       const stCard = div("card", [
-        e("div", { class: "form-label", style: "margin-bottom:6px" }, "🏢 עמדות"),
+        e("div", { class: "form-label", style: "margin-bottom:6px" }, "🏢 " + stWord(true)),
         e(
           "div",
           { style: "font-size:11px;color:var(--c-line2);margin-bottom:10px" },
-          "באילו עמדות העובד יכול לעבוד. השיבוץ האוטומטי ישבץ אותו רק בהן."
+          "באילו " + stWord(true) + " העובד יכול לעבוד. השיבוץ האוטומטי ישבץ אותו רק בהם."
         ),
       ]);
       const chips = e("div", { class: "se-days" });
@@ -6569,7 +6656,7 @@ export function viewConstraintsModal() {
               rebuildModal();
             },
           },
-          "כל העמדות"
+          "כל ה" + stWord(true)
         )
       );
       STATIONS.forEach((st) => {
@@ -6595,6 +6682,41 @@ export function viewConstraintsModal() {
       });
       stCard.appendChild(chips);
       modal.appendChild(stCard);
+    }
+
+    // ── Job roles ──
+    if (rolesEnabled()) {
+      const rlCard = div("card", [
+        e("div", { class: "form-label", style: "margin-bottom:6px" }, "👷 תפקידים"),
+        e(
+          "div",
+          { style: "font-size:11px;color:var(--c-line2);margin-bottom:10px" },
+          "אילו תפקידים העובד יכול למלא. אפשר לבחור כמה."
+        ),
+      ]);
+      const chips = e("div", { class: "se-days" });
+      JOB_ROLES.forEach((r) => {
+        const on = localRoles.includes(r.id);
+        chips.appendChild(
+          e(
+            "button",
+            {
+              type: "button",
+              class: "se-day no-tr" + (on ? " on" : ""),
+              style:
+                "padding:0 12px;" +
+                (on ? "background:" + r.color + ";border-color:" + r.color : ""),
+              onclick: () => {
+                localRoles = on ? localRoles.filter((x) => x !== r.id) : [...localRoles, r.id];
+                rebuildModal();
+              },
+            },
+            r.name
+          )
+        );
+      });
+      rlCard.appendChild(chips);
+      modal.appendChild(rlCard);
     }
 
     // ── Fixed schedule ──
@@ -6895,6 +7017,7 @@ export function viewConstraintsModal() {
               ...(stationsEnabled()
                 ? { stationIds: localStations && localStations.length ? localStations : null }
                 : {}),
+              ...(rolesEnabled() ? { jobRoleIds: localRoles.length ? localRoles : null } : {}),
             });
           },
           { style: "flex:1" }

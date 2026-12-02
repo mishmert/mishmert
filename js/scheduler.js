@@ -43,7 +43,11 @@ import {
   empCanWork,
   weekendDays,
   writableShift,
+  roleCountsFor,
+  roleNeeds,
+  fillsMissingRole,
 } from "./shift-config.js";
+import { getEmp } from "./memo.js";
 import { getBlockingVacation } from "./actions.js";
 import { _saveTimer, logAction } from "./audit.js";
 import { render } from "./main.js";
@@ -469,10 +473,35 @@ export async function runSmartSchedule() {
           return diff;
         });
 
-      const toAdd = scored
-        .slice(0, need)
-        .map((s) => s.emp.id)
-        .filter((id) => !newSched[dateStr][shiftId].includes(id));
+      let toAdd;
+      if (roleCountsFor(shiftId)) {
+        // Job roles: first the required role slots (best-scored person who
+        // covers a still-missing role), then the remaining "any role" slots.
+        const inSlot = [...newSched[dateStr][shiftId]];
+        const picked = [];
+        const pool = scored.map((x) => x.emp);
+        let open = roleNeeds(shiftId, dayOfWeek, inSlot, getEmp);
+        while (open.roleOpen > 0 && picked.length < need) {
+          const cand = pool.find(
+            (emp) => !picked.includes(emp.id) && fillsMissingRole(shiftId, inSlot, emp, getEmp)
+          );
+          if (!cand) break;
+          picked.push(cand.id);
+          inSlot.push(cand.id);
+          open = roleNeeds(shiftId, dayOfWeek, inSlot, getEmp);
+        }
+        const room = Math.min(need - picked.length, open.generalOpen);
+        pool
+          .filter((emp) => !picked.includes(emp.id))
+          .slice(0, Math.max(0, room))
+          .forEach((emp) => picked.push(emp.id));
+        toAdd = picked.filter((id) => !newSched[dateStr][shiftId].includes(id));
+      } else {
+        toAdd = scored
+          .slice(0, need)
+          .map((s) => s.emp.id)
+          .filter((id) => !newSched[dateStr][shiftId].includes(id));
+      }
       newSched[dateStr][shiftId].push(...toAdd);
       toAdd.forEach((id) => {
         totalCount[id] = (totalCount[id] || 0) + 1;

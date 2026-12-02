@@ -14,8 +14,21 @@ import { render } from "./main.js";
 import { can } from "./roles.js";
 import { isFeatureEnabled } from "./helpers.js";
 import { logAction } from "./audit.js";
+import { isConfigV2, loadShiftConfig } from "./shift-config.js";
+import { invalidateMemo } from "./memo.js";
+
+const featureOn = (f) =>
+  f.defaultOff ? S.business?.enabled_features?.[f.key] === true : isFeatureEnabled(f.key);
 
 export const OPTIONAL_FEATURES = [
+  {
+    key: "job_roles",
+    icon: "👷",
+    title: "תפקידים בתוך משמרת",
+    text: "לארגון עם כמה סוגי עובדים, למשל מאבטחים ובודקים: בכל משמרת קובעים כמה צריך מכל תפקיד, והשיבוץ האוטומטי מתחשב בזה.",
+    defaultOff: true, // must be turned on explicitly
+    needsV2: true,
+  },
   {
     key: "qualifications",
     icon: "🎯",
@@ -55,6 +68,12 @@ async function setFeature(key, on) {
   }
   S.business.enabled_features = next;
   logAction("feature_toggled", { feature: key, enabled: on });
+  if (key === "job_roles") {
+    // roles are loaded with the shift config
+    S.shiftEditor = null;
+    await loadShiftConfig(sb, S.business);
+    invalidateMemo();
+  }
   toast(on ? "התכונה הופעלה" : "התכונה כובתה");
   render();
 }
@@ -69,8 +88,8 @@ export function featuresCard() {
       "הפעילו רק את מה שהעסק שלכם צריך. תכונה כבויה נעלמת מהתפריט ומההגדרות, והנתונים שלה נשמרים."
     )
   );
-  OPTIONAL_FEATURES.forEach((f) => {
-    const on = isFeatureEnabled(f.key);
+  OPTIONAL_FEATURES.filter((f) => !f.needsV2 || isConfigV2()).forEach((f) => {
+    const on = featureOn(f);
     card.appendChild(
       e("label", { class: "ft-row" + (on ? " on" : "") }, [
         e("span", { class: "ft-ic" }, f.icon),

@@ -976,6 +976,7 @@ export async function saveConstraints(empId, data) {
   };
   // Stations (businesses with stations only): null = all stations.
   if (data.stationIds !== undefined) updateData.station_ids = data.stationIds;
+  if (data.jobRoleIds !== undefined) updateData.job_role_ids = data.jobRoleIds;
   const { error } = await sb.from("profiles").update(updateData).eq("id", empId);
   if (error) {
     console.error("💾 Save error:", error);

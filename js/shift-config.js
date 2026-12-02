@@ -52,6 +52,97 @@ export function empCanWork(emp, id) {
   return !st || !Array.isArray(list) || list.length === 0 || list.includes(st);
 }
 
+// ── Stations as branches ──────────────────────────────────────────────
+// businesses.stations_kind only changes the wording.
+export const isBranches = () => _biz?.stations_kind === "branch";
+export const stWord = (plural = false) =>
+  isBranches() ? (plural ? "סניפים" : "סניף") : plural ? "עמדות" : "עמדה";
+
+// ── Job roles inside a shift (optional, enabled_features.job_roles) ───
+// A shift may ask for a minimum per role ("בוקר: 3 מאבטחים + בודק"). Which
+// role each assigned person fills is derived by matching people to role
+// slots, so assignments themselves carry no role.
+export const JOB_ROLES = [];
+export const rolesEnabled = () =>
+  _biz?.enabled_features?.job_roles === true && JOB_ROLES.length > 0;
+export const roleById = (rid) => JOB_ROLES.find((r) => r.id === rid) || null;
+export const empRoleIds = (emp) => (Array.isArray(emp?.job_role_ids) ? emp.job_role_ids : []);
+// {roleId: min} for a shift, only active roles; null when none / feature off.
+export function roleCountsFor(id) {
+  if (!rolesEnabled()) return null;
+  const rc = SHIFT_META[id]?.roleCounts;
+  if (!rc) return null;
+  const out = {};
+  Object.entries(rc).forEach(([rid, n]) => {
+    if (roleById(rid) && +n > 0) out[rid] = +n;
+  });
+  return Object.keys(out).length ? out : null;
+}
+const _roleSum = (rc) => Object.values(rc || {}).reduce((a, n) => a + n, 0);
+// Max matching of people to role slots (Kuhn). people: [{id, roles:[rid]}].
+function _match(rc, people) {
+  const slots = [];
+  JOB_ROLES.forEach((r) => {
+    for (let k = 0; k < (rc[r.id] || 0); k++) slots.push(r.id);
+  });
+  const slotOwner = new Array(slots.length).fill(-1);
+  const tryAssign = (pi, seen) => {
+    for (let si = 0; si < slots.length; si++) {
+      if (seen[si] || !people[pi].roles.includes(slots[si])) continue;
+      seen[si] = true;
+      if (slotOwner[si] === -1 || tryAssign(slotOwner[si], seen)) {
+        slotOwner[si] = pi;
+        return true;
+      }
+    }
+    return false;
+  };
+  let size = 0;
+  people.forEach((_, pi) => {
+    if (tryAssign(pi, new Array(slots.length).fill(false))) size++;
+  });
+  const roleOf = {};
+  slotOwner.forEach((pi, si) => {
+    if (pi >= 0) roleOf[people[pi].id] = slots[si];
+  });
+  const missing = {};
+  slotOwner.forEach((pi, si) => {
+    if (pi < 0) missing[slots[si]] = (missing[slots[si]] || 0) + 1;
+  });
+  return { size, roleOf, missing };
+}
+const _people = (empIds, getEmp) => empIds.map((id) => ({ id, roles: empRoleIds(getEmp(id)) }));
+// For display: which role each person fills, and what is still missing.
+// → { roleOf: {empId: roleId}, missing: [{role, n}] } or null.
+export function roleCoverage(id, empIds, getEmp) {
+  const rc = roleCountsFor(id);
+  if (!rc) return null;
+  const m = _match(rc, _people(empIds, getEmp));
+  return {
+    roleOf: m.roleOf,
+    missing: Object.entries(m.missing).map(([rid, n]) => ({ role: roleById(rid), n })),
+  };
+}
+// Would adding this employee cover one more required role slot?
+export function fillsMissingRole(id, empIds, emp, getEmp) {
+  const rc = roleCountsFor(id);
+  if (!rc || !empRoleIds(emp).length) return false;
+  const base = _match(rc, _people(empIds, getEmp)).size;
+  const people = _people(empIds, getEmp);
+  people.push({ id: emp.id, roles: empRoleIds(emp) });
+  return _match(rc, people).size > base;
+}
+// Role slots still open + "any role" slots still open, for the auto-scheduler.
+export function roleNeeds(id, dow, empIds, getEmp) {
+  const rc = roleCountsFor(id);
+  if (!rc) return null;
+  const m = _match(rc, _people(empIds, getEmp));
+  const roleOpen = _roleSum(rc) - m.size;
+  const general = Math.max(0, targetFor(id, dow) - _roleSum(rc));
+  const generalUsed = empIds.length - m.size;
+  return { roleOpen, generalOpen: Math.max(0, general - generalUsed) };
+}
+
 const hhmm = (t) => (t ? String(t).slice(0, 5) : t);
 const refill = (arr, items) => {
   arr.length = 0;
@@ -194,7 +285,9 @@ export function targetFor(id, dow) {
   if (isConfigV2()) {
     const m = SHIFT_META[id];
     if (!m) return 1;
-    return m.dayHeadcount?.[dow] ?? m.headcount ?? 1;
+    const base = m.dayHeadcount?.[dow] ?? m.headcount ?? 1;
+    const rc = roleCountsFor(id);
+    return rc ? Math.max(base, _roleSum(rc)) : base;
   }
   if (isWeekendDow(dow)) {
     const wt = _biz?.weekend_targets || { morning: 2, night: 1 };
@@ -253,7 +346,7 @@ function rebuildLookups() {
 
 // ── v2 ────────────────────────────────────────────────────────────────
 // Pure: rows in, plain model out. Exported for the equivalence test.
-export function buildShiftModel(types, overrides, business, stations) {
+export function buildShiftModel(types, overrides, business, stations, jobRoles) {
   // Stations (optional): shifts of an inactive station drop out; the rest are
   // ordered station by station, and the label carries the station name.
   const useStations = !!business?.stations_enabled && (stations || []).length > 0;
@@ -298,6 +391,7 @@ export function buildShiftModel(types, overrides, business, stations) {
       dayHeadcount,
       baseLabel: t.label,
       stationId: useStations ? t.station_id || null : null,
+      roleCounts: t.role_counts && typeof t.role_counts === "object" ? t.role_counts : null,
     };
   });
 
@@ -327,12 +421,16 @@ export function buildShiftModel(types, overrides, business, stations) {
         .filter((x) => x.active !== false)
         .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
     : [];
-  return { shifts, meta, days, weekendDays, stations: stationList };
+  const roles = (business?.enabled_features?.job_roles === true ? jobRoles || [] : [])
+    .filter((r) => r.active !== false)
+    .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
+  return { shifts, meta, days, weekendDays, stations: stationList, roles };
 }
 
 export function applyShiftModel(model) {
   _version = 2;
   refill(STATIONS, model.stations || []);
+  refill(JOB_ROLES, model.roles || []);
   refill(
     SHIFTS,
     model.shifts.map((s) => ({ ...s }))
@@ -368,7 +466,7 @@ async function fetchRows(sb, businessId) {
   const { data: types, error: e1 } = await sb
     .from("shift_types")
     .select(
-      "id,key,label,kind,block_group,start_time,end_time,days,headcount,color,sort_order,active,station_id"
+      "id,key,label,kind,block_group,start_time,end_time,days,headcount,color,sort_order,active,station_id,role_counts"
     )
     .eq("business_id", businessId);
   if (e1) throw e1;
@@ -396,7 +494,15 @@ async function fetchRows(sb, businessId) {
       stations = (data || []).map((x) => ({ ...x, display_name: x.name }));
     }
   }
-  return { types, overrides: overrides || [], stations };
+  let roles = [];
+  if (_biz?.enabled_features?.job_roles === true) {
+    const { data } = await sb
+      .from("job_roles")
+      .select("id,name,color,sort_order,active")
+      .eq("business_id", businessId);
+    roles = data || [];
+  }
+  return { types, overrides: overrides || [], stations, roles };
 }
 
 // Entry point from loadAll(). Returns the version actually applied.
@@ -409,7 +515,9 @@ export async function loadShiftConfig(sb, business) {
   try {
     const rows = await fetchRows(sb, business.id);
     _rows = rows;
-    applyShiftModel(buildShiftModel(rows.types, rows.overrides, business, rows.stations));
+    applyShiftModel(
+      buildShiftModel(rows.types, rows.overrides, business, rows.stations, rows.roles)
+    );
     try {
       localStorage.setItem(CACHE_KEY(business.id), JSON.stringify(rows));
     } catch (_) {
@@ -430,7 +538,9 @@ export function restoreShiftConfigFromCache(business) {
     if (!rows?.types?.length) return false;
     _biz = business;
     _rows = rows;
-    applyShiftModel(buildShiftModel(rows.types, rows.overrides, business, rows.stations));
+    applyShiftModel(
+      buildShiftModel(rows.types, rows.overrides, business, rows.stations, rows.roles)
+    );
     return true;
   } catch (_) {
     return false;

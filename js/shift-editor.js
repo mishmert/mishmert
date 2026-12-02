@@ -13,7 +13,11 @@ import { e, div, btn, toast, friendlyError, uiConfirm } from "./utils.js";
 import { render } from "./main.js";
 import { logAction } from "./audit.js";
 import { invalidateMemo } from "./memo.js";
-import { getShiftRows, loadShiftConfig } from "./shift-config.js";
+import { getShiftRows, loadShiftConfig, JOB_ROLES, rolesEnabled } from "./shift-config.js";
+
+// "עמדה" or "סניף" — the business chooses what its groups are called.
+const W = (d, plural = false) =>
+  d.stKind === "branch" ? (plural ? "סניפים" : "סניף") : plural ? "עמדות" : "עמדה";
 
 const DAY_SHORT = ["א׳", "ב׳", "ג׳", "ד׳", "ה׳", "ו׳", "ש׳"];
 const DAY_NAMES = ["ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת"];
@@ -58,6 +62,7 @@ function freshDraft() {
       days: [...(t.days || [0, 1, 2, 3, 4, 5, 6])],
       overrides: ov[t.id] || {},
       stationId: t.station_id || null,
+      roleCounts: { ...(t.role_counts || {}) },
       open: false,
     }));
   const stations = (rows.stations || [])
@@ -73,6 +78,7 @@ function freshDraft() {
     workDays: [...(S.business?.work_days || [0, 1, 2, 3, 4, 5, 6])],
     weekendDays: [...(S.business?.weekend_days || [])],
     stationsOn: !!S.business?.stations_enabled,
+    stKind: S.business?.stations_kind === "branch" ? "branch" : "station",
     stations,
     removedStations: [],
     shifts,
@@ -129,7 +135,7 @@ function timeInput(val, onSet) {
 
 const stLabel = (d, sid) => {
   const st = d.stations.find((x) => x.id === sid);
-  return st ? st.name || "עמדה ללא שם" : "";
+  return st ? st.name || W(d) + " ללא שם" : "";
 };
 
 function shiftRow(sh, idx, d) {
@@ -214,6 +220,49 @@ function shiftRow(sh, idx, d) {
       ),
     ])
   );
+  if (rolesEnabled()) {
+    const sum = JOB_ROLES.reduce((a, r) => a + (+sh.roleCounts[r.id] || 0), 0);
+    row.appendChild(
+      e("div", { class: "se-roles" }, [
+        e("div", { class: "se-sub", style: "margin:0" }, "מינימום לכל תפקיד"),
+        e(
+          "div",
+          { class: "se-roles-grid" },
+          JOB_ROLES.map((r) =>
+            e("label", { class: "se-role", style: "--rc:" + r.color }, [
+              e("span", { class: "no-tr" }, r.name),
+              e("input", {
+                class: "fi",
+                type: "number",
+                min: "0",
+                max: "50",
+                placeholder: "0",
+                value: sh.roleCounts[r.id] ? String(sh.roleCounts[r.id]) : "",
+                oninput: (ev) => {
+                  const n = parseInt(ev.target.value, 10);
+                  if (n > 0) sh.roleCounts[r.id] = n;
+                  else delete sh.roleCounts[r.id];
+                  touch();
+                },
+              }),
+            ])
+          )
+        ),
+        e(
+          "div",
+          { class: "se-hint" },
+          !sum
+            ? "בלי מינימום — כל אחד יכול למלא את המשמרת"
+            : sum > (+sh.headcount || 0)
+              ? "סה״כ במשמרת: " + sum + " (סכום התפקידים גבוה מ״כמה עובדים״)"
+              : sum === (+sh.headcount || 0)
+                ? "כל המקומות במשמרת מחולקים לתפקידים"
+                : "עוד " + ((+sh.headcount || 0) - sum) + " מקומות פתוחים לכל תפקיד"
+        ),
+      ])
+    );
+  }
+
   row.appendChild(
     field(
       "חסימות והוגנות",
@@ -250,7 +299,7 @@ function shiftRow(sh, idx, d) {
   if (d.stationsOn && d.stations.length) {
     row.appendChild(
       field(
-        "עמדה",
+        W(d),
         e(
           "select",
           {
@@ -262,12 +311,16 @@ function shiftRow(sh, idx, d) {
             },
           },
           [
-            e("option", { value: "", selected: !sh.stationId ? "selected" : null }, "כל העמדות"),
+            e(
+              "option",
+              { value: "", selected: !sh.stationId ? "selected" : null },
+              "כל ה" + W(d, true)
+            ),
             ...d.stations.map((st) =>
               e(
                 "option",
                 { value: st.id, selected: sh.stationId === st.id ? "selected" : null },
-                st.name || "עמדה ללא שם"
+                st.name || W(d) + " ללא שם"
               )
             ),
           ]
@@ -383,6 +436,7 @@ function addShift(stationId = null) {
     color: PALETTE[d.shifts.length % PALETTE.length],
     days: [...d.workDays],
     overrides: {},
+    roleCounts: {},
     open: false,
   });
   touch();
@@ -405,8 +459,11 @@ function validate(d) {
     }
   }
   if (d.stationsOn) {
-    if (!d.stations.length) return "הוסף לפחות עמדה אחת, או כבה את העמדות";
-    if (d.stations.some((st) => !st.name.trim())) return "לכל עמדה צריך שם";
+    if (!d.stations.length)
+      return d.stKind === "branch"
+        ? "הוסף לפחות סניף אחד, או כבה את הסניפים"
+        : "הוסף לפחות עמדה אחת, או כבה את העמדות";
+    if (d.stations.some((st) => !st.name.trim())) return "לכל " + W(d) + " צריך שם";
   }
   // Same name is fine in different stations.
   const names = d.shifts.map(
@@ -431,9 +488,15 @@ async function save() {
   const stationsOn = d.stationsOn && d.stations.length > 0;
   const { error: bErr } = await sb
     .from("businesses")
-    .update({ work_days: workDays, weekend_days: weekendDays, stations_enabled: stationsOn })
+    .update({
+      work_days: workDays,
+      weekend_days: weekendDays,
+      stations_enabled: stationsOn,
+      stations_kind: d.stKind,
+    })
     .eq("id", bizId);
   if (bErr) return fail(bErr);
+  S.business.stations_kind = d.stKind;
   S.business.work_days = workDays;
   S.business.weekend_days = weekendDays;
   S.business.stations_enabled = stationsOn;
@@ -485,6 +548,14 @@ async function save() {
       active: true,
       station_id: stationsOn ? sh.stationId || null : null,
     };
+    // Role minimums only when the feature is on (so turning it off keeps them).
+    if (rolesEnabled()) {
+      const rc = {};
+      JOB_ROLES.forEach((r) => {
+        if (+sh.roleCounts?.[r.id] > 0) rc[r.id] = +sh.roleCounts[r.id];
+      });
+      row.role_counts = Object.keys(rc).length ? rc : null;
+    }
     if (sh.id) {
       const { error } = await sb.from("shift_types").update(row).eq("id", sh.id);
       if (error) return fail(error);
@@ -556,6 +627,7 @@ function copyShifts(fromId, toId) {
       stationId: toId,
       days: [...sh.days],
       overrides: JSON.parse(JSON.stringify(sh.overrides || {})),
+      roleCounts: { ...(sh.roleCounts || {}) },
       group: sh.group || sh.key,
       open: false,
     });
@@ -569,11 +641,11 @@ function stationsSection(d) {
   box.appendChild(
     e("div", { class: "se-st-toggle" }, [
       e("div", [
-        e("div", { class: "se-sub", style: "margin:0" }, "עמדות"),
+        e("div", { class: "se-sub", style: "margin:0" }, "עמדות או סניפים"),
         e(
           "div",
           { class: "se-hint" },
-          "לעסק עם כמה עמדות: לכל עמדה משמרות משלה. לא חובה — אפשר להשאיר כבוי."
+          "לעסק עם כמה עמדות או כמה סניפים: לכל אחד משמרות, עובדים ומנהל משלו. לא חובה — אפשר להשאיר כבוי."
         ),
       ]),
       e(
@@ -596,13 +668,37 @@ function stationsSection(d) {
     ])
   );
   if (!d.stationsOn) return box;
+  box.appendChild(
+    e(
+      "div",
+      { class: "se-kind" },
+      [
+        ["station", "עמדות", "כמה עמדות באותו מקום"],
+        ["branch", "סניפים", "כמה חנויות / סניפים"],
+      ].map(([k, l, h]) =>
+        e(
+          "button",
+          {
+            type: "button",
+            class: "se-kind-b" + (d.stKind === k ? " on" : ""),
+            onclick: () => {
+              d.stKind = k;
+              touch();
+              render();
+            },
+          },
+          [e("b", l), e("span", h)]
+        )
+      )
+    )
+  );
   d.stations.forEach((st, i) => {
     box.appendChild(
       e("div", { class: "se-st-row" }, [
         e("input", {
           class: "fi no-tr",
           value: st.name,
-          placeholder: "שם העמדה (למנהלים)",
+          placeholder: "שם ה" + W(d) + " (למנהלים)",
           maxlength: "40",
           oninput: (ev) => {
             st.name = ev.target.value;
@@ -624,8 +720,8 @@ function stationsSection(d) {
           "🗑️",
           async () => {
             const ok = await uiConfirm({
-              title: "להסיר את העמדה " + (st.name || "") + "?",
-              message: "המשמרות של העמדה יוסרו מהסידור. שיבוצים קודמים נשמרים בהיסטוריה.",
+              title: "להסיר את ה" + W(d) + " " + (st.name || "") + "?",
+              message: "המשמרות של ה" + W(d) + " יוסרו מהסידור. שיבוצים קודמים נשמרים בהיסטוריה.",
               tone: "warn",
               okLabel: "הסר",
             });
@@ -641,7 +737,7 @@ function stationsSection(d) {
             touch();
             render();
           },
-          { title: "הסר עמדה" }
+          { title: "הסר " + W(d) }
         ),
       ])
     );
@@ -654,7 +750,7 @@ function stationsSection(d) {
     )
   );
   box.appendChild(
-    btn("se-ghost se-add", "+ הוספת עמדה", () => {
+    btn("se-ghost se-add", "+ הוספת " + W(d), () => {
       d.stations.push({ id: "new:" + newKey(), name: "", display: "", color: null });
       touch();
       render();
@@ -700,7 +796,11 @@ export function shiftEditorCard() {
         .filter(([sh]) => (sh.stationId || null) === sid);
       if (sid === null && !list.length) return;
       card.appendChild(
-        e("div", { class: "se-st-h no-tr" }, sid ? stLabel(d, sid) || "עמדה ללא שם" : "כל העמדות")
+        e(
+          "div",
+          { class: "se-st-h no-tr" },
+          sid ? stLabel(d, sid) || W(d) + " ללא שם" : "כל ה" + W(d, true)
+        )
       );
       list.forEach(([sh, i]) => card.appendChild(shiftRow(sh, i, d)));
       if (sid) {
@@ -709,7 +809,7 @@ export function shiftEditorCard() {
         );
         card.appendChild(
           e("div", { class: "se-st-actions" }, [
-            btn("se-ghost", "+ משמרת ב" + (stLabel(d, sid) || "עמדה"), () => addShift(sid)),
+            btn("se-ghost", "+ משמרת ב" + (stLabel(d, sid) || W(d)), () => addShift(sid)),
             others.length
               ? e(
                   "select",
@@ -721,7 +821,7 @@ export function shiftEditorCard() {
                   },
                   [
                     e("option", { value: "" }, "העתק משמרות מ…"),
-                    ...others.map((st) => e("option", { value: st.id }, st.name || "עמדה")),
+                    ...others.map((st) => e("option", { value: st.id }, st.name || W(d))),
                   ]
                 )
               : null,

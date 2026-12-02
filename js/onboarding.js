@@ -139,7 +139,7 @@ const STEPS = [
   { id: "hours", title: "מתי פתוח?" },
   { id: "shifts", title: "המשמרות" },
   { id: "special", title: "ימים עם שעות אחרות" },
-  { id: "stations", title: "עמדות / מחלקות" },
+  { id: "stations", title: "סניפים, עמדות ותפקידים" },
   { id: "rules", title: "חוקי שיבוץ" },
   { id: "blocks", title: "הגשת חסימות" },
   { id: "summary", title: "סיכום" },
@@ -217,7 +217,10 @@ function fresh() {
     shiftsTouched: false,
     shortDays: {},
     stationsOn: false,
+    stKind: "station",
     stations: [{ name: "", display: "" }],
+    rolesOn: false,
+    roles: [{ name: "" }, { name: "" }],
     rules: { maxShifts: 5, minRest: 8, oneShift: true },
     deadlineOn: true,
     deadlineDay: 4,
@@ -558,18 +561,26 @@ function stepSpecial(w) {
 }
 
 function stepStations(w) {
+  const br = w.stKind === "branch";
+  const one = br ? "סניף" : "עמדה";
   const out = [
     q(
-      "יש לכם כמה עמדות, סניפים או מחלקות שצריך לשבץ בנפרד?",
+      "יש לכם כמה סניפים או כמה עמדות שצריך לשבץ בנפרד?",
       w.suggestStations ? "בתחום שלכם זה נפוץ — אבל לא חובה." : "לא חובה. אפשר להוסיף גם בהמשך."
     ),
-    e("div", { class: "ob-row2" }, [
-      choice(!w.stationsOn, "לא, סידור אחד", null, () => {
+    e("div", { class: "ob-row3" }, [
+      choice(!w.stationsOn, "לא, מקום אחד", null, () => {
         w.stationsOn = false;
         render();
       }),
-      choice(w.stationsOn, "כן, כמה עמדות", null, () => {
+      choice(w.stationsOn && br, "כמה סניפים", "למשל כמה חנויות", () => {
         w.stationsOn = true;
+        w.stKind = "branch";
+        render();
+      }),
+      choice(w.stationsOn && !br, "כמה עמדות", "באותו מקום", () => {
+        w.stationsOn = true;
+        w.stKind = "station";
         render();
       }),
     ]),
@@ -579,7 +590,9 @@ function stepStations(w) {
       e(
         "div",
         { class: "se-hint" },
-        "לכל עמדה יהיו המשמרות מהשלב הקודם. אפשר לתת שם אחר שהעובדים יראו, אם השם האמיתי רגיש."
+        br
+          ? "לכל סניף יהיו המשמרות מהשלב הקודם (אפשר לשנות אחר כך). אפשר לשים מנהל לכל סניף, ועובד יכול לעבוד בכמה סניפים."
+          : "לכל עמדה יהיו המשמרות מהשלב הקודם. אפשר לתת שם אחר שהעובדים יראו, אם השם האמיתי רגיש."
       )
     );
     w.stations.forEach((st, i) =>
@@ -588,17 +601,19 @@ function stepStations(w) {
           e("input", {
             class: "fi no-tr",
             value: st.name,
-            placeholder: "שם העמדה",
+            placeholder: "שם ה" + one,
             maxlength: "40",
             oninput: (ev) => (st.name = ev.target.value),
           }),
-          e("input", {
-            class: "fi no-tr",
-            value: st.display,
-            placeholder: "שם לעובדים (לא חובה)",
-            maxlength: "40",
-            oninput: (ev) => (st.display = ev.target.value),
-          }),
+          br
+            ? e("span")
+            : e("input", {
+                class: "fi no-tr",
+                value: st.display,
+                placeholder: "שם לעובדים (לא חובה)",
+                maxlength: "40",
+                oninput: (ev) => (st.display = ev.target.value),
+              }),
           w.stations.length > 1
             ? btn("se-icon se-del", "🗑️", () => {
                 w.stations.splice(i, 1);
@@ -609,8 +624,61 @@ function stepStations(w) {
       )
     );
     out.push(
-      btn("se-ghost se-add", "+ עמדה נוספת", () => {
+      btn("se-ghost se-add", br ? "+ סניף נוסף" : "+ עמדה נוספת", () => {
         w.stations.push({ name: "", display: "" });
+        render();
+      })
+    );
+  }
+
+  // Job roles
+  out.push(
+    e("div", { style: "height:14px" }),
+    q(
+      "יש לכם כמה סוגי עובדים באותה משמרת?",
+      "למשל מאבטחים ובודקים, אחיות וכוח עזר, טבחים ומלצרים."
+    ),
+    e("div", { class: "ob-row2" }, [
+      choice(!w.rolesOn, "לא, כולם עושים אותו דבר", null, () => {
+        w.rolesOn = false;
+        render();
+      }),
+      choice(w.rolesOn, "כן, יש תפקידים", null, () => {
+        w.rolesOn = true;
+        render();
+      }),
+    ])
+  );
+  if (w.rolesOn) {
+    out.push(
+      e(
+        "div",
+        { class: "se-hint" },
+        "כתבו את התפקידים. אחרי הפתיחה מסמנים לכל עובד את התפקידים שלו, ובהגדרות המשמרות קובעים כמה צריך מכל תפקיד."
+      )
+    );
+    w.roles.forEach((r, i) =>
+      out.push(
+        e("div", { class: "se-st-row" }, [
+          e("input", {
+            class: "fi no-tr",
+            value: r.name,
+            placeholder: i === 0 ? "למשל: מאבטח" : i === 1 ? "למשל: בודק" : "שם התפקיד",
+            maxlength: "40",
+            oninput: (ev) => (r.name = ev.target.value),
+          }),
+          w.roles.length > 1
+            ? btn("se-icon se-del", "🗑️", () => {
+                w.roles.splice(i, 1);
+                render();
+              })
+            : e("span"),
+        ])
+      )
+    );
+    out.push(
+      btn("se-ghost se-add", "+ תפקיד נוסף", () => {
+        w.roles.push({ name: "" });
         render();
       })
     );
@@ -716,13 +784,22 @@ function stepSummary(w) {
     ["ימי פעילות", dayList(w.days)],
     ["סופ״ש", w.weekend.length ? dayList(w.weekend) : "אין"],
     [
-      "עמדות",
+      w.stKind === "branch" ? "סניפים" : "עמדות",
       w.stationsOn
         ? w.stations
             .map((s) => s.name)
             .filter(Boolean)
             .join(", ")
         : "סידור אחד",
+    ],
+    [
+      "תפקידים",
+      w.rolesOn
+        ? w.roles
+            .map((r) => r.name.trim())
+            .filter(Boolean)
+            .join(", ")
+        : "אין",
     ],
     ["מקסימום משמרות לעובד", String(w.rules.maxShifts)],
     ["מנוחה מינימלית", w.rules.minRest + " שעות"],
@@ -784,7 +861,9 @@ function validate(w, step) {
     if (new Set(names).size !== names.length) return "יש שתי משמרות עם אותו שם";
   }
   if (id === "stations" && w.stationsOn && !w.stations.some((s) => s.name.trim()))
-    return "כתבו שם לפחות לעמדה אחת";
+    return w.stKind === "branch" ? "כתבו שם לפחות לסניף אחד" : "כתבו שם לפחות לעמדה אחת";
+  if (id === "stations" && w.rolesOn && w.roles.filter((r) => r.name.trim()).length < 2)
+    return "כתבו לפחות שני תפקידים, או בחרו ״לא״";
   return null;
 }
 
@@ -865,11 +944,36 @@ async function create() {
       }
     }
 
+    // Job roles (only new names; an earlier attempt's roles are reused).
+    if (w.rolesOn) {
+      const { data: existing } = await sb
+        .from("job_roles")
+        .select("name")
+        .eq("business_id", bizId)
+        .eq("active", true);
+      const have = new Set((existing || []).map((r) => r.name));
+      const PAL = ["#3B82F6", "#F59E0B", "#10B981", "#EC4899", "#8B5CF6", "#14B8A6"];
+      const rows = w.roles
+        .map((r) => r.name.trim())
+        .filter((n, i, a) => n && a.indexOf(n) === i && !have.has(n))
+        .map((name, i) => ({
+          business_id: bizId,
+          name,
+          color: PAL[(have.size + i) % PAL.length],
+          sort_order: have.size + i,
+        }));
+      if (rows.length) {
+        const { error: rErr } = await sb.from("job_roles").insert(rows);
+        if (rErr) return fail(rErr);
+      }
+    }
+
     const patch = {
       name: w.name.trim(),
       work_days: [...w.days].sort(),
       weekend_days: w.weekend.filter((d) => w.days.includes(d)).sort(),
       stations_enabled: w.stationsOn,
+      stations_kind: w.stKind,
       rules: {
         min_rest_hours: w.rules.minRest,
         one_shift_per_day: w.rules.oneShift,
@@ -882,6 +986,7 @@ async function create() {
       enabled_features: {
         ...(S.business.enabled_features || {}),
         qualifications: !!INDUSTRIES.find((i) => i.id === w.industry)?.quals,
+        job_roles: !!w.rolesOn,
       },
       config_version: 2,
       onboarded_at: new Date().toISOString(),

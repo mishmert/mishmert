@@ -15,7 +15,7 @@ import { render } from "./main.js";
 import { logAction } from "./audit.js";
 import { loadEmployees } from "./data.js";
 import { PERMS, can, isOwner } from "./roles.js";
-import { STATIONS, stationsEnabled } from "./shift-config.js";
+import { STATIONS, stationsEnabled, stWord } from "./shift-config.js";
 
 const isMgr = (p) => p.role === "admin" || p.role === "manager";
 const permsOf = (p) => {
@@ -72,7 +72,7 @@ async function saveScope(emp, next) {
   }
   emp.manage_station_ids = next;
   logAction("manager_stations_updated", { employee_id: emp.id, stations: next });
-  toast("העמדות עודכנו ✓");
+  toast("ה" + stWord(true) + " עודכנו");
   render();
 }
 
@@ -81,8 +81,8 @@ function scopeChips(emp, editable) {
   const scope = Array.isArray(emp.manage_station_ids) ? emp.manage_station_ids : null;
   const all = scope === null;
   const wrap = e("div", { class: "mc-scope" }, [
-    e("div", { class: "mc-perm-l" }, "באילו עמדות"),
-    e("div", { class: "mc-hint" }, "מגביל עריכת סידור לעמדות שנבחרו"),
+    e("div", { class: "mc-perm-l" }, "באילו " + stWord(true)),
+    e("div", { class: "mc-hint" }, "מגביל עריכת סידור ל" + stWord(true) + " שנבחרו"),
   ]);
   const chips = e("div", { class: "se-days", style: "margin-top:6px" });
   chips.appendChild(
@@ -95,7 +95,7 @@ function scopeChips(emp, editable) {
         disabled: editable ? null : "disabled",
         onclick: () => saveScope(emp, all ? STATIONS.slice(0, 1).map((x) => x.id) : null),
       },
-      "כל העמדות"
+      "כל ה" + stWord(true)
     )
   );
   STATIONS.forEach((st) => {
