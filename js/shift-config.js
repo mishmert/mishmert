@@ -112,17 +112,44 @@ function _match(rc, people) {
   return { size, roleOf, missing };
 }
 const _people = (empIds, getEmp) => empIds.map((id) => ({ id, roles: empRoleIds(getEmp(id)) }));
-// For display: which role each person fills, and what is still missing.
-// → { roleOf: {empId: roleId}, missing: [{role, n}] } or null.
-export function roleCoverage(id, empIds, getEmp) {
+// Which role each person sits in, and what is still missing.
+// fixed: {empId: roleId} — explicit seats (assignments.role_id). An explicit
+// seat counts when the role is active and the person has it; the rest are
+// placed by matching on the slots left.
+// → { roleOf: {empId: roleId|null}, missing: [{role, n}] } or null.
+export function roleCoverage(id, empIds, getEmp, fixed = {}) {
   const rc = roleCountsFor(id);
   if (!rc) return null;
-  const m = _match(rc, _people(empIds, getEmp));
+  const left = { ...rc };
+  const roleOf = {};
+  const free = [];
+  empIds.forEach((eid) => {
+    const rid = fixed[eid];
+    if (rid && rc[rid] && roleById(rid) && empRoleIds(getEmp(eid)).includes(rid)) {
+      roleOf[eid] = rid;
+      if (left[rid]) left[rid]--;
+    } else free.push(eid);
+  });
+  const m = _match(left, _people(free, getEmp));
+  free.forEach((eid) => (roleOf[eid] = m.roleOf[eid] || null));
   return {
-    roleOf: m.roleOf,
+    roleOf,
     missing: Object.entries(m.missing).map(([rid, n]) => ({ role: roleById(rid), n })),
   };
 }
+// Seats from S.assignRoles for one cell.
+export const fixedRoles = (date, id, empIds) => {
+  const out = {};
+  empIds.forEach((eid) => {
+    const r = S.assignRoles?.[date + "|" + id + "|" + eid];
+    if (r) out[eid] = r;
+  });
+  return out;
+};
+// Shorthand for one schedule cell.
+export const cellCoverage = (date, id, empIds, getEmp) =>
+  roleCoverage(id, empIds, getEmp, fixedRoles(date, id, empIds));
+
 // Would adding this employee cover one more required role slot?
 export function fillsMissingRole(id, empIds, emp, getEmp) {
   const rc = roleCountsFor(id);

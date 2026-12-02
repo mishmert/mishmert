@@ -134,6 +134,7 @@ export function saveScheduleToDB() {
               custom_start: ch?.start || null,
               custom_end: ch?.end || null,
               note: noteVal || null,
+              role_id: S.assignRoles?.[date + "|" + shift + "|" + empId] || null,
             });
           });
         });

@@ -242,7 +242,21 @@ export function getBlockingVacation(empId, date, shiftId) {
   return null;
 }
 
-export async function toggleCellEmp(date, shift, empId) {
+// roleId (job roles): seat the person in that role. If they're already in
+// the shift in another role, only the role changes.
+export async function toggleCellEmp(date, shift, empId, roleId) {
+  const seatKey = date + "|" + shift + "|" + empId;
+  if (roleId !== undefined && (S.schedule[date]?.[shift] || []).includes(empId)) {
+    const cur = S.assignRoles?.[seatKey] || null;
+    if (cur !== roleId) {
+      pushScheduleHistory("שינוי תפקיד");
+      if (roleId) (S.assignRoles ||= {})[seatKey] = roleId;
+      else delete S.assignRoles[seatKey];
+      saveScheduleToDB();
+      render();
+      return;
+    }
+  }
   const weekStart = getWeekDates(S.weekOffset)[0];
   if (
     S.publishedWeeks.has(weekStart) &&
@@ -268,6 +282,7 @@ export async function toggleCellEmp(date, shift, empId) {
   if (idx >= 0) {
     // Removing — remove ALL occurrences
     S.schedule[date][shift] = arr.filter((id) => id !== empId);
+    if (S.assignRoles) delete S.assignRoles[seatKey];
     // Also clear the manual lock for this slot — otherwise auto-schedule would still
     // "remember" the removed assignment as intentional.
     const removeLockKey = date + "|" + shift;
@@ -310,6 +325,7 @@ export async function toggleCellEmp(date, shift, empId) {
         }
         // Add to the new shift WITHOUT removing from the current one
         if (!arr.includes(empId)) arr.push(empId);
+        if (roleId) (S.assignRoles ||= {})[seatKey] = roleId;
         const lockKeyAdd = date + "|" + shift;
         if (!S.lockedSlots[lockKeyAdd]) S.lockedSlots[lockKeyAdd] = new Set();
         S.lockedSlots[lockKeyAdd].add(empId);
@@ -331,6 +347,8 @@ export async function toggleCellEmp(date, shift, empId) {
         S.customHours[newKey] = S.customHours[oldKey];
         delete S.customHours[oldKey];
       }
+      if (S.assignRoles) delete S.assignRoles[oldKey];
+      if (roleId) (S.assignRoles ||= {})[newKey] = roleId;
       if (S.assignmentNotes[oldKey]) {
         S.assignmentNotes[newKey] = S.assignmentNotes[oldKey];
         delete S.assignmentNotes[oldKey];
@@ -398,6 +416,7 @@ export async function toggleCellEmp(date, shift, empId) {
     }
 
     if (!arr.includes(empId)) arr.push(empId);
+    if (roleId) (S.assignRoles ||= {})[seatKey] = roleId;
     // Auto-lock: any employee added manually via a direct click is treated as a manual
     // assignment and won't be touched by the next auto-schedule run.
     const lockKey = date + "|" + shift;

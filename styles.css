@@ -7192,3 +7192,80 @@ svg.ei.lu-triangle-alert {
     grid-template-columns: 1fr;
   }
 }
+
+/* job roles — sections in a cell + editor tabs */
+.rl-sec {
+  border-inline-start: 3px solid var(--rc);
+  padding-inline-start: 4px;
+  margin-bottom: 4px;
+}
+.rl-sec-h {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 9px;
+  font-weight: 800;
+  color: var(--rc);
+  margin-bottom: 2px;
+}
+.rl-sec-n {
+  font-size: 9px;
+  font-weight: 800;
+  color: var(--c-text2);
+}
+.rl-sec-n.low {
+  color: #ef4444;
+}
+.rl-sec-list:empty::after {
+  content: "—";
+  display: block;
+  font-size: 10px;
+  color: #ef4444;
+  text-align: center;
+  border: 1px dashed rgba(239, 68, 68, 0.45);
+  border-radius: 6px;
+  padding: 3px 0;
+}
+.sched-day-shift-emps .rl-sec {
+  padding-inline-start: 8px;
+  margin-bottom: 8px;
+}
+.sched-day-shift-emps .rl-sec-h {
+  font-size: 12px;
+}
+.sched-day-shift-emps .rl-sec-n {
+  font-size: 11px;
+}
+.sched-day-shift-emps .rl-sec-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.rl-tabs {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: -4px 0 10px;
+}
+.rl-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--rc) 45%, transparent);
+  background: none;
+  color: var(--rc);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.rl-tab.on {
+  background: color-mix(in srgb, var(--rc) 20%, transparent);
+  border-color: var(--rc);
+}
+.rl-tab .rl-sec-n {
+  font-size: 11px;
+}

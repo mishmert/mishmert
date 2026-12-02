@@ -41,6 +41,9 @@ import {
   rolesEnabled,
   JOB_ROLES,
   roleCoverage,
+  cellCoverage,
+  roleCountsFor,
+  targetFor,
   roleById,
   empRoleIds,
   writableShift,
@@ -1535,6 +1538,10 @@ export function viewSchedule() {
             }
             const oldNoteKey = fromDate + "|" + fromShift + "|" + empId;
             const newNoteKey = date + "|" + shift.id + "|" + empId;
+            if (S.assignRoles?.[oldNoteKey]) {
+              S.assignRoles[newNoteKey] = S.assignRoles[oldNoteKey];
+              delete S.assignRoles[oldNoteKey];
+            }
             if (S.assignmentNotes[oldNoteKey]) {
               S.assignmentNotes[newNoteKey] = S.assignmentNotes[oldNoteKey];
               delete S.assignmentNotes[oldNoteKey];
@@ -1558,9 +1565,11 @@ export function viewSchedule() {
         };
       }
       const td = e("td", tdProps);
-      const cov = roleCoverage(shift.id, empIds, getEmp);
+      const cov = cellCoverage(date, shift.id, empIds, getEmp);
+      const secs = cov ? roleSections(cov, shift.id, empIds) : null;
+      if (secs) secs.nodes.forEach((n) => td.appendChild(n));
       if (empIds.length === 0) {
-        td.appendChild(div("cell-empty", ["ריק"]));
+        if (!secs) td.appendChild(div("cell-empty", ["ריק"]));
       } else {
         empIds.forEach((empId) => {
           const emp = getEmp(empId);
@@ -1630,7 +1639,6 @@ export function viewSchedule() {
                 ""
               ),
               e("span", { style: "font-weight:700" }, emp.name.split(" ")[0]),
-              roleTag(cov, empId),
             ]),
             // Hours row — always visible. direction:ltr keeps "07:00-15:00" from reversing
             // to "15:00-07:00" inside the RTL app frame.
@@ -1653,11 +1661,9 @@ export function viewSchedule() {
             // Free-text note
             chipNoteText ? e("div", { class: "emp-chip-note" }, "📝 " + chipNoteText) : null,
           ]);
-          td.appendChild(chip);
+          (secs ? secs.box(empId) : td).appendChild(chip);
         });
       }
-      const miss = roleMissing(cov);
-      if (miss) td.appendChild(miss);
       row.appendChild(td);
     });
     tbody.appendChild(row);
@@ -1705,6 +1711,41 @@ function stationFilterBar() {
     chip(null, "כל ה" + stWord(true)),
     ...STATIONS.map((st) => chip(st.id, st.name)),
   ]);
+}
+
+// Job roles: one section per role inside a shift cell ("מאבטח 2/3"), people
+// sitting in that role below it, and a general section for anyone without.
+function roleSections(cov, shiftId, empIds) {
+  const rc = roleCountsFor(shiftId) || {};
+  const nodes = [];
+  const boxes = {};
+  JOB_ROLES.forEach((r) => {
+    const need = rc[r.id] || 0;
+    const have = empIds.filter((id) => cov.roleOf[id] === r.id).length;
+    if (!need && !have) return;
+    const box = e("div", { class: "rl-sec-list" });
+    nodes.push(
+      e("div", { class: "rl-sec", style: "--rc:" + r.color }, [
+        e("div", { class: "rl-sec-h" }, [
+          e("span", { class: "no-tr" }, r.name),
+          e("span", { class: "rl-sec-n" + (have < need ? " low" : "") }, have + "/" + need),
+        ]),
+        box,
+      ])
+    );
+    boxes[r.id] = box;
+  });
+  if (empIds.some((id) => !cov.roleOf[id])) {
+    const box = e("div", { class: "rl-sec-list" });
+    nodes.push(
+      e("div", { class: "rl-sec", style: "--rc:#64748B" }, [
+        e("div", { class: "rl-sec-h" }, [e("span", "כללי")]),
+        box,
+      ])
+    );
+    boxes[""] = box;
+  }
+  return { nodes, box: (id) => boxes[cov.roleOf[id] || ""] };
 }
 
 // Job roles: the role a person fills in a shift (derived), and what is missing.
@@ -1959,11 +2000,14 @@ export function viewScheduleDayMobile(wd) {
 
     // Employees in this shift
     const empsDiv = e("div", { class: "sched-day-shift-emps" });
-    const cov = roleCoverage(shift.id, empIds, getEmp);
+    const cov = cellCoverage(date, shift.id, empIds, getEmp);
+    const secsM = cov ? roleSections(cov, shift.id, empIds) : null;
+    if (secsM) secsM.nodes.forEach((n) => empsDiv.appendChild(n));
     if (empIds.length === 0) {
-      empsDiv.appendChild(
-        e("div", { style: "color:var(--c-line2);font-size:12px;font-style:italic" }, "— ריק —")
-      );
+      if (!secsM)
+        empsDiv.appendChild(
+          e("div", { style: "color:var(--c-line2);font-size:12px;font-style:italic" }, "— ריק —")
+        );
     } else {
       empIds.forEach((empId) => {
         const emp = getEmp(empId);
@@ -1987,7 +2031,7 @@ export function viewScheduleDayMobile(wd) {
           chipNoteText = rawNote;
         }
 
-        empsDiv.appendChild(
+        (secsM ? secsM.box(empId) : empsDiv).appendChild(
           e(
             "div",
             {
@@ -2009,7 +2053,6 @@ export function viewScheduleDayMobile(wd) {
                   ""
                 ),
                 e("span", { style: "font-weight:700;font-size:13px;color:" + col }, emp.name),
-                roleTag(cov, empId),
               ]),
               ch
                 ? e(
@@ -2049,8 +2092,6 @@ export function viewScheduleDayMobile(wd) {
         );
       });
     }
-    const missM = roleMissing(cov);
-    if (missM) empsDiv.appendChild(missM);
     shiftRow.appendChild(empsDiv);
     dayCard.appendChild(shiftRow);
   });
@@ -2071,18 +2112,50 @@ export function viewCellEditor(date, shiftId) {
   editor.appendChild(
     e("div", { class: "cell-editor-title" }, `✏️ ${shift.label} — ${fmtDate(date)}`)
   );
-  // Job roles: what this shift asks for, and what is still missing.
-  const cellCov = roleCoverage(shiftId, assignedIds, getEmp);
+  // Job roles: one tab per role — the list shows the people who have that
+  // role, and a click seats them in it (or moves them to it).
+  const cellCov = cellCoverage(date, shiftId, assignedIds, getEmp);
+  let roleTab; // role id, or "" for the general seats
   if (cellCov) {
-    const rc = SHIFT_META[shiftId]?.roleCounts || {};
+    const rc = roleCountsFor(shiftId) || {};
+    const sum = Object.values(rc).reduce((a, n) => a + n, 0);
+    const dow = new Date(date + "T00:00:00").getDay();
+    const tabs = JOB_ROLES.filter((r) => rc[r.id]).map((r) => r.id);
+    if (targetFor(shiftId, dow) > sum || assignedIds.some((id) => !cellCov.roleOf[id]))
+      tabs.push("");
+    const cellKey = date + "|" + shiftId;
+    if (S.cellRoleTab?.key !== cellKey || !tabs.includes(S.cellRoleTab.tab)) {
+      const firstMissing = cellCov.missing[0]?.role?.id;
+      S.cellRoleTab = { key: cellKey, tab: tabs.includes(firstMissing) ? firstMissing : tabs[0] };
+    }
+    roleTab = S.cellRoleTab.tab;
+    const have = (rid) => assignedIds.filter((id) => (cellCov.roleOf[id] || "") === rid).length;
     editor.appendChild(
-      e("div", { class: "rl-need" }, [
-        e("span", "דרושים: "),
-        ...JOB_ROLES.filter((r) => +rc[r.id] > 0).map((r) =>
-          e("span", { class: "rl-tag no-tr", style: "--rc:" + r.color }, r.name + " ×" + rc[r.id])
-        ),
-        roleMissing(cellCov),
-      ])
+      e(
+        "div",
+        { class: "rl-tabs" },
+        tabs.map((rid) => {
+          const r = roleById(rid);
+          const need = rid ? rc[rid] : Math.max(0, targetFor(shiftId, dow) - sum);
+          const h = have(rid);
+          return e(
+            "button",
+            {
+              type: "button",
+              class: "rl-tab" + (rid === roleTab ? " on" : ""),
+              style: "--rc:" + (r ? r.color : "#64748B"),
+              onclick: () => {
+                S.cellRoleTab = { key: cellKey, tab: rid };
+                render();
+              },
+            },
+            [
+              e("span", { class: r ? "no-tr" : "" }, r ? r.name : "כללי"),
+              e("b", { class: "rl-sec-n" + (h < need ? " low" : "") }, h + "/" + need),
+            ]
+          );
+        })
+      )
     );
   }
 
@@ -2099,7 +2172,11 @@ export function viewCellEditor(date, shiftId) {
     const onVac = !!vac;
     const vacIcon = vac?.type === "reserve" ? "🎖️" : vac?.type === "exam" ? "📝" : "🌴";
     const vacLabel = vac?.type === "reserve" ? "מילואים" : vac?.type === "exam" ? "מבחן" : "חופש";
+    // Job roles: only people who have the selected role.
+    if (roleTab && !empRoleIds(emp).includes(roleTab)) return;
     const isAssigned = assignedIds.includes(emp.id);
+    const seatRole = cellCov && isAssigned ? cellCov.roleOf[emp.id] || "" : null;
+    const seatHere = seatRole === null || seatRole === (roleTab || "");
     const locked = S.lockedSlots[date + "|" + shiftId]?.has(emp.id);
 
     // Also dim employees who blocked this exact shift on this exact date, so at a glance
@@ -2218,8 +2295,8 @@ export function viewCellEditor(date, shiftId) {
     const chip = e(
       "button",
       {
-        class: "cell-emp-btn" + (isAssigned ? " assigned" : ""),
-        style: `background:${isAssigned ? col + "33" : "var(--c-bg)"};border:1px solid ${isAssigned ? col : col + "44"};color:${col};opacity:${showDimmed ? 0.45 : 1}`,
+        class: "cell-emp-btn" + (isAssigned && seatHere ? " assigned" : ""),
+        style: `background:${isAssigned && seatHere ? col + "33" : "var(--c-bg)"};border:1px ${isAssigned && !seatHere ? "dashed" : "solid"} ${isAssigned ? col : col + "44"};color:${col};opacity:${showDimmed ? 0.45 : 1}`,
         title: dimmedBecause ? emp.name + " — " + dimmedBecause : "",
         onclick: async () => {
           // If employee is on vacation/reserve/exam, ask for confirmation before assigning
@@ -2258,18 +2335,20 @@ export function viewCellEditor(date, shiftId) {
             )
               return;
           }
-          toggleCellEmp(date, shiftId, emp.id);
+          toggleCellEmp(date, shiftId, emp.id, cellCov ? roleTab || null : undefined);
         },
       },
       [
         e("span", { style: `width:7px;height:7px;border-radius:50%;background:${col}` }, ""),
         e("span", {}, emp.name),
-        ...(cellCov
-          ? empRoleIds(emp)
-              .map(roleById)
-              .filter(Boolean)
-              .map((r) => e("span", { class: "rl-dot", style: "--rc:" + r.color, title: r.name }))
-          : []),
+        // Seated in another role in this shift → show where.
+        isAssigned && !seatHere
+          ? e(
+              "span",
+              { class: "rl-tag no-tr", style: "--rc:" + (roleById(seatRole)?.color || "#64748B") },
+              roleById(seatRole)?.name || "כללי"
+            )
+          : null,
         onVac ? e("span", { style: "font-size:11px", title: vacLabel }, vacIcon) : null,
         isBlocked && !onVac
           ? e("span", { style: "font-size:11px", title: "חסם משמרת זו" }, "🚫")
@@ -5658,6 +5737,17 @@ export function viewEmpView() {
                   },
                   e2.name.split(" ")[0]
                 ),
+                // Job roles: the seat this person has in the shift.
+                rolesEnabled() && roleById(S.assignRoles?.[cellKey])
+                  ? e(
+                      "span",
+                      {
+                        class: "rl-tag no-tr",
+                        style: "--rc:" + roleById(S.assignRoles[cellKey]).color,
+                      },
+                      roleById(S.assignRoles[cellKey]).name
+                    )
+                  : null,
                 e(
                   "div",
                   {

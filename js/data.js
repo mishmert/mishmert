@@ -636,6 +636,9 @@ export async function loadSchedule() {
     if (a.note) {
       S.assignmentNotes[a.date + "|" + a.shift + "|" + a.employee_id] = a.note;
     }
+    const roleKey = a.date + "|" + a.shift + "|" + a.employee_id;
+    if (a.role_id) (S.assignRoles ||= {})[roleKey] = a.role_id;
+    else if (S.assignRoles) delete S.assignRoles[roleKey];
   });
   S.schedule = sched_obj;
 

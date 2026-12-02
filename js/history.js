@@ -37,6 +37,7 @@ export function _snapshotCurrentSchedule(label) {
     weekOffset: S.weekOffset,
     schedule: JSON.parse(JSON.stringify(S.schedule || {})),
     customHours: JSON.parse(JSON.stringify(S.customHours || {})),
+    assignRoles: JSON.parse(JSON.stringify(S.assignRoles || {})),
     assignmentNotes: JSON.parse(JSON.stringify(S.assignmentNotes || {})),
     lockedSlots: locksClone,
     label: label || "שינוי",
@@ -96,6 +97,7 @@ export async function restoreSnapshot(snapshot) {
   // Restore state
   S.schedule = JSON.parse(JSON.stringify(snapshot.schedule));
   S.customHours = JSON.parse(JSON.stringify(snapshot.customHours));
+  S.assignRoles = JSON.parse(JSON.stringify(snapshot.assignRoles || {}));
   S.assignmentNotes = JSON.parse(JSON.stringify(snapshot.assignmentNotes));
   // Restore manual-assignment locks from the snapshot too.
   S.lockedSlots = {};
@@ -149,6 +151,7 @@ export async function restoreSnapshot(snapshot) {
           custom_start: ch?.start || null,
           custom_end: ch?.end || null,
           note: note || null,
+          role_id: S.assignRoles?.[noteKey] || null,
         });
       });
     });

@@ -36,6 +36,7 @@ export let S = {
   publishedWeeks: new Set(),
   lockedSlots: {}, // { "date|shift": Set<empId> }
   customHours: {}, // { "date|shift|empId": {start,end} }
+  assignRoles: {}, // { "date|shift|empId": job role id } (job roles feature)
   assignmentNotes: {}, // { "date|shift|empId": "note text" }
   systems: [], // shared system tags (e.g. ["Google", "Firewall", "EDR"])
   invitations: [],
@@ -226,6 +227,7 @@ export function persistOfflineCache() {
       availSubmissions: S.availSubmissions,
       publishedWeeks: Array.from(S.publishedWeeks || []),
       customHours: S.customHours,
+      assignRoles: S.assignRoles,
       // SHIFTS / WEEKEND_SHIFTS vary per business (shift_config + savedHours
       // mutate them at load time), so they belong in the offline snapshot —
       // otherwise an offline restore falls back to the built-in defaults and
@@ -260,6 +262,7 @@ export function restoreOfflineCache() {
     S.availSubmissions = snap.availSubmissions || [];
     S.publishedWeeks = new Set(snap.publishedWeeks || []);
     S.customHours = snap.customHours || {};
+    S.assignRoles = snap.assignRoles || {};
     if (Array.isArray(snap.SHIFTS)) {
       SHIFTS.length = 0;
       SHIFTS.push(...snap.SHIFTS);

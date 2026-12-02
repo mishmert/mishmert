@@ -46,6 +46,9 @@ import {
   roleCountsFor,
   roleNeeds,
   fillsMissingRole,
+  rolesEnabled,
+  empRoleIds,
+  cellCoverage,
 } from "./shift-config.js";
 import { getEmp } from "./memo.js";
 import { getBlockingVacation } from "./actions.js";
@@ -796,6 +799,12 @@ export async function runSmartSchedule() {
                       dateStr <= empBObj.exclude_to
                     )
                       continue;
+                    // Job roles: only swap people who can sit in the same roles.
+                    if (roleCountsFor(shiftId) || roleCountsFor(shiftId2)) {
+                      const ra = [...empRoleIds(empAObj)].sort().join(",");
+                      const rb = [...empRoleIds(empBObj)].sort().join(",");
+                      if (ra !== rb) continue;
+                    }
                     // Rest check — swapping someone to night today when they have morning tomorrow is a violation.
                     // Check the day BEFORE the destination for a night shift (<7h rest to morning/afternoon next day).
                     const checkRestBefore = (empId, dstDate, dstShift) => {
@@ -870,6 +879,28 @@ export async function runSmartSchedule() {
   if (swaps > 0) console.log("⚖️ Balance-swap pass: " + swaps + " swaps performed");
 
   S.schedule = newSched;
+  // Job roles: give every assigned person an explicit seat (role) in the
+  // shifts that ask for roles; drop seats of people no longer there.
+  if (rolesEnabled()) {
+    S.assignRoles ||= {};
+    Object.keys(S.assignRoles).forEach((k) => {
+      const [d, sh, eid] = k.split("|");
+      if (newSched[d] && writableShift(sh) && !(newSched[d][sh] || []).includes(eid))
+        delete S.assignRoles[k];
+    });
+    Object.entries(newSched).forEach(([d, shifts]) => {
+      if (!shifts || typeof shifts !== "object") return;
+      Object.entries(shifts).forEach(([sh, ids]) => {
+        if (!Array.isArray(ids) || !writableShift(sh) || !roleCountsFor(sh)) return;
+        const cov = cellCoverage(d, sh, ids, getEmp);
+        ids.forEach((eid) => {
+          const k = d + "|" + sh + "|" + eid;
+          if (cov.roleOf[eid]) S.assignRoles[k] = cov.roleOf[eid];
+          else delete S.assignRoles[k];
+        });
+      });
+    });
+  }
   // Save immediately (no debounce)
   clearTimeout(_saveTimer);
   (async () => {
@@ -906,7 +937,10 @@ export async function runSmartSchedule() {
           if (!Array.isArray(empIds)) return;
           const unique = [...new Set(empIds)];
           unique.forEach((empId) => {
-            rows.push({ schedule_id: sched.id, employee_id: empId, date, shift });
+            const row = { schedule_id: sched.id, employee_id: empId, date, shift };
+            const rid = S.assignRoles?.[date + "|" + shift + "|" + empId];
+            if (rid) row.role_id = rid;
+            rows.push(row);
           });
         });
       });
