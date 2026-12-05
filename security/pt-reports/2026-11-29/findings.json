@@ -1,0 +1,183 @@
+{
+  "report": "mishmert-pt-report-2026-11-29",
+  "engagement": "2026-W48",
+  "project_id": "zszlqoisokjgvplrcbic",
+  "generated_at": "2026-11-29T03:35:00Z",
+  "revised_at": "2026-11-29T01:50:00Z",
+  "revision_note": "r2 — MSH-202648-005 (HIBP) moved to accepted_risks per owner decision 2026-11-29. Open counts updated.",
+  "summary": {
+    "critical": 0,
+    "high": 0,
+    "medium": 2,
+    "low": 6,
+    "info": 3,
+    "total": 11
+  },
+  "posture_grade": "B-",
+  "posture_delta_from_prior": "+1 (C+ → B-)",
+  "live_dast_performed": false,
+  "live_dast_blocked_reason": "Scheduled-task environment egress policy denied HTTPS CONNECT to mishmert.com and Supabase hostnames. WebFetch via subagent returned PROVENANCE_REQUIRED (unattended session cannot answer permission prompt). See MSH-202648-013.",
+  "findings": [
+    {
+      "id": "MSH-202648-002",
+      "title": "No HTTP security response headers served from mishmert.com (carryover; unverified live this engagement)",
+      "severity": "MEDIUM",
+      "cvss_score": 5.9,
+      "cvss_vector": "AV:N/AC:H/PR:N/UI:R/S:C/C:L/I:L/A:N",
+      "cwe": ["CWE-693", "CWE-1021"],
+      "status": "open_unverified",
+      "fingerprint": "d4b3:headers:default_github_pages",
+      "carryover_of": "MSH-202646-002"
+    },
+    {
+      "id": "MSH-202648-003",
+      "title": "Live admin---reset---mfa (triple-hyphen, v4) still uses CORS wildcard and raw-JWT AAL parse; sibling admin-reset-mfa v3 carries the hardening but is not the one called",
+      "severity": "MEDIUM",
+      "cvss_score": 4.3,
+      "cvss_vector": "AV:N/AC:H/PR:L/UI:N/S:U/C:N/I:L/A:N",
+      "cwe": ["CWE-942", "CWE-1059"],
+      "status": "open",
+      "fingerprint": "cors_wildcard:admin_reset_mfa_shim",
+      "carryover_of": "MSH-202646-003"
+    },
+    {
+      "id": "MSH-202648-NEW-01",
+      "title": "anon and authenticated roles hold TRUNCATE (and REFERENCES, TRIGGER) on every public.* table — bypasses RLS if ever reached",
+      "severity": "MEDIUM",
+      "cvss_score": 4.0,
+      "cvss_vector": "AV:N/AC:H/PR:L/UI:N/S:U/C:N/I:L/A:L",
+      "cwe": ["CWE-732", "CWE-269"],
+      "status": "open",
+      "fingerprint": "grants:truncate:anon_authenticated:all_public"
+    },
+    {
+      "id": "MSH-202648-NEW-02",
+      "title": "Trigger function prevent_self_mfa_grace_extension() needlessly exposed as an anon-callable RPC",
+      "severity": "LOW",
+      "cvss_score": 3.1,
+      "cvss_vector": "AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:L/A:N",
+      "cwe": ["CWE-732", "CWE-404"],
+      "status": "open",
+      "fingerprint": "sdef:prevent_grace:anon_rpc"
+    },
+    {
+      "id": "MSH-202648-NEW-08",
+      "title": "rapid-action check_rate_limit() keys on attacker-controllable X-Forwarded-For; practical exposure only on direct-ingress paths",
+      "severity": "LOW",
+      "cvss_score": 2.4,
+      "cvss_vector": "AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:N/A:L",
+      "cwe": ["CWE-348", "CWE-770"],
+      "status": "open",
+      "fingerprint": "rl:xff_keyed:edge_fn"
+    },
+    {
+      "id": "MSH-202648-006",
+      "title": "swap_requests sr_insert policy re-evaluates get_my_business_id() per row (perf; carryover)",
+      "severity": "LOW",
+      "cvss_score": 2.4,
+      "cvss_vector": "AV:N/AC:H/PR:L/UI:N/S:U/C:N/I:N/A:L",
+      "cwe": ["CWE-1050"],
+      "status": "open",
+      "fingerprint": "rls_initplan:sr_insert",
+      "carryover_of": "MSH-202646-006"
+    },
+    {
+      "id": "MSH-202648-007",
+      "title": "20 unused indexes consume write amplification and storage (unchanged vs prior week)",
+      "severity": "LOW",
+      "cvss_score": 2.0,
+      "cvss_vector": "AV:N/AC:H/PR:H/UI:N/S:U/C:N/I:N/A:L",
+      "cwe": ["CWE-1050"],
+      "status": "open",
+      "fingerprint": "perf:unused_idx:20",
+      "carryover_of": "MSH-202646-007"
+    },
+    {
+      "id": "MSH-202648-008",
+      "title": "push_debug_log captures unauth probe noise without structured attack-signal classification (0 new rows in last 7d)",
+      "severity": "LOW",
+      "cvss_score": 2.0,
+      "cvss_vector": "AV:N/AC:H/PR:H/UI:N/S:U/C:N/I:N/A:L",
+      "cwe": ["CWE-778"],
+      "status": "open",
+      "fingerprint": "logging:push_debug:unclassified",
+      "carryover_of": "MSH-202646-008"
+    },
+    {
+      "id": "MSH-202648-009",
+      "title": "Service worker caches all GETs via network-first without hash/integrity verification",
+      "severity": "INFO",
+      "cvss_score": 2.4,
+      "cvss_vector": "AV:L/AC:H/PR:L/UI:R/S:U/C:L/I:L/A:N",
+      "cwe": ["CWE-345"],
+      "status": "open",
+      "fingerprint": "sw:network_first:no_integrity",
+      "carryover_of": "MSH-202646-009"
+    },
+    {
+      "id": "MSH-202648-010",
+      "title": "Server-side password minimum length could not be verified from this environment",
+      "severity": "INFO",
+      "cvss_score": 1.0,
+      "cvss_vector": "AV:N/AC:H/PR:N/UI:R/S:U/C:N/I:L/A:N",
+      "cwe": ["CWE-521"],
+      "status": "open_unverified",
+      "fingerprint": "password_min:server_side:unverified",
+      "carryover_of": "MSH-202646-010"
+    },
+    {
+      "id": "MSH-202648-013",
+      "title": "Live DAST / headers / TLS / DNS verification BLOCKED by scanning environment's egress policy",
+      "severity": "INFO",
+      "cvss_score": 0.0,
+      "cvss_vector": "AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:N/A:N",
+      "cwe": [],
+      "status": "informational",
+      "fingerprint": "env:egress_policy:live_blocked",
+      "carryover_of": "MSH-202646-013"
+    }
+  ],
+  "accepted_risks": [
+    {
+      "fingerprint": "b411:hibp:off",
+      "historical_ids": ["MSH-202646-005", "MSH-202647-009", "MSH-202648-005"],
+      "title": "Supabase Auth HIBP leaked-password protection disabled",
+      "would_be_severity": "MEDIUM",
+      "would_be_cvss": 4.7,
+      "accepted_by": "Raz Barhum (owner)",
+      "accepted_at": "2026-11-29",
+      "reason": "Paid Supabase add-on; cost does not justify the risk at current tenant size.",
+      "compensating_controls": "Password minimum length (server), MFA enforced for 3/3 admins (0 in grace).",
+      "re_opens_if": "Tenant grows materially (>50 users or multi-business); paywall removed; credential-stuffing observed in audit_log; owner reverses decision.",
+      "reference": "security/accepted-risks.md"
+    }
+  ],
+  "resolved_since_last_week": [
+    {
+      "id": "MSH-202646-004",
+      "title": "Legacy Supabase JWT anon key disabled",
+      "verification": "get_publishable_keys returns legacy key with disabled:true"
+    },
+    {
+      "id": "MSH-202646-012",
+      "title": "All 3 production admins enrolled in MFA (was 4/4 in grace)",
+      "verification": "admin_count=3, admins_without_mfa=0, admins_in_grace=0, total_verified_factors=8"
+    }
+  ],
+  "regressions_since_last_week": [],
+  "tooling_actually_run": [
+    "gitleaks v8.21.2 (full history + worktree)",
+    "Supabase MCP: get_advisors(security, performance), list_tables, list_edge_functions, get_edge_function, list_extensions, execute_sql (16 read-only SELECTs), get_project, get_publishable_keys",
+    "Static code review of js/ (grep + Read)",
+    "weasyprint v70.0 (report render)"
+  ],
+  "tooling_blocked_by_egress": [
+    "OWASP ZAP (baseline + full-scan)",
+    "Nuclei",
+    "Nikto",
+    "Wapiti3",
+    "testssl.sh",
+    "dig / DNS record lookups",
+    "live header curl"
+  ]
+}
