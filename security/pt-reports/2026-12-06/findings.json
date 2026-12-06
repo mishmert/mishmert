@@ -1,0 +1,158 @@
+{
+  "report": "mishmert-pt-report-2026-12-06",
+  "engagement": "2026-W49",
+  "project_id": "zszlqoisokjgvplrcbic",
+  "generated_at": "2026-12-06T01:29:03.648929Z",
+  "pdf_sha256": "ce096713b6f3a3a60ba57cd9b307657a54fcaf18fdf820f0e0154b8224d1e3e2",
+  "pdf_bytes": 263994,
+  "pdf_pages": 35,
+  "summary": {
+    "critical": 0,
+    "high": 0,
+    "medium": 0,
+    "low": 3,
+    "info": 6,
+    "total": 9
+  },
+  "posture_grade": "B",
+  "posture_delta_from_prior": "+1 (C+ → B)",
+  "live_dast_performed": false,
+  "live_dast_blocked_reason": "Scheduled-task environment egress policy denied HTTPS CONNECT to mishmert.com, mishmert.github.io, Supabase host, and public DoH endpoints. See MSH-202649-008.",
+  "findings": [
+    {
+      "id": "MSH-202649-001",
+      "title": "Transitive dev dependency `cross-spawn` <7.1.0 carries a critical Windows command-injection CVE",
+      "severity": "LOW",
+      "cvss_score": 3.1,
+      "cvss_vector": "AV:L/AC:H/PR:L/UI:R/S:U/C:L/I:L/A:L",
+      "cwe": [
+        "CWE-78",
+        "CWE-88"
+      ],
+      "status": "open_new",
+      "fingerprint": "npm:cross-spawn:ghsa-ghv9-86vm-4v8m"
+    },
+    {
+      "id": "MSH-202649-002",
+      "title": "Transitive dev dependency `minimatch` <11.0.9 proto-key cache bypass (low)",
+      "severity": "LOW",
+      "cvss_score": 2.0,
+      "cvss_vector": "AV:L/AC:H/PR:L/UI:R/S:U/C:N/I:L/A:N",
+      "cwe": [
+        "CWE-1321"
+      ],
+      "status": "open_new",
+      "fingerprint": "npm:minimatch:ghsa-3924-r96c-gp9w"
+    },
+    {
+      "id": "MSH-202649-003",
+      "title": "Table `public.swaps` lacks `CHECK (giver_id <> taker_id)` constraint",
+      "severity": "LOW",
+      "cvss_score": 2.4,
+      "cvss_vector": "AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:L/A:N",
+      "cwe": [
+        "CWE-20"
+      ],
+      "status": "open_new",
+      "fingerprint": "db:swaps:no_self_swap_check"
+    },
+    {
+      "id": "MSH-202649-004",
+      "title": "Cloudflare Transform-Rule concatenation leaves nested header tokens inside the `Strict-Transport-Security` response-header value (cosmetic)",
+      "severity": "INFO",
+      "cvss_score": 0.0,
+      "cvss_vector": "AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:N/A:N",
+      "cwe": [
+        "CWE-16"
+      ],
+      "status": "open_new",
+      "fingerprint": "cf:transform_rule:nested_header_tokens"
+    },
+    {
+      "id": "MSH-202649-005",
+      "title": "10 unused indexes consume write amplification and storage (carryover, improving)",
+      "severity": "INFO",
+      "cvss_score": 1.0,
+      "cvss_vector": "AV:N/AC:H/PR:H/UI:N/S:U/C:N/I:N/A:L",
+      "cwe": [
+        "CWE-1050"
+      ],
+      "status": "open_improving",
+      "fingerprint": "perf:unused_idx:10",
+      "carryover_of": "MSH-202646-007"
+    },
+    {
+      "id": "MSH-202649-006",
+      "title": "14 foreign-key columns lack covering indexes",
+      "severity": "INFO",
+      "cvss_score": 1.0,
+      "cvss_vector": "AV:N/AC:H/PR:H/UI:N/S:U/C:N/I:N/A:L",
+      "cwe": [
+        "CWE-1050"
+      ],
+      "status": "open",
+      "fingerprint": "perf:unindexed_fk:14"
+    },
+    {
+      "id": "MSH-202649-007",
+      "title": "Service worker caches all GETs via network-first without hash/integrity verification (carryover)",
+      "severity": "INFO",
+      "cvss_score": 2.4,
+      "cvss_vector": "AV:L/AC:H/PR:L/UI:R/S:U/C:L/I:L/A:N",
+      "cwe": [
+        "CWE-345"
+      ],
+      "status": "open_carryover",
+      "fingerprint": "sw:network_first:no_integrity",
+      "carryover_of": "MSH-202646-009"
+    },
+    {
+      "id": "MSH-202649-008",
+      "title": "Live DAST (ZAP active scan, Nuclei, Nikto, testssl) blocked by the scanning environment's egress policy",
+      "severity": "INFO",
+      "cvss_score": 0.0,
+      "cvss_vector": "AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:N/A:N",
+      "cwe": [],
+      "status": "environmental",
+      "fingerprint": "env:egress_policy:live_blocked",
+      "carryover_of": "MSH-202646-013"
+    },
+    {
+      "id": "MSH-202649-009",
+      "title": "7 tables carry dual permissive RLS policies for the same role+action (deliberate design)",
+      "severity": "INFO",
+      "cvss_score": 1.0,
+      "cvss_vector": "AV:N/AC:H/PR:L/UI:N/S:U/C:N/I:N/A:L",
+      "cwe": [
+        "CWE-1050"
+      ],
+      "status": "open_by_design",
+      "fingerprint": "rls:multi_permissive:7"
+    }
+  ],
+  "resolved_since_last_week": [
+    "MSH-202646-003",
+    "MSH-202646-004",
+    "MSH-202646-006",
+    "MSH-202646-007",
+    "MSH-202646-008",
+    "MSH-202646-010",
+    "MSH-202646-011",
+    "MSH-202646-012",
+    "MSH-202648-NEW-01",
+    "MSH-202648-NEW-02",
+    "MSH-202648-NEW-08"
+  ],
+  "out_of_scope_per_owner": [
+    {
+      "label": "auth_leaked_password_protection",
+      "formerly_tracked_as": [
+        "MSH-202646-005",
+        "MSH-202647-009",
+        "MSH-202648-005"
+      ],
+      "status": "out_of_scope_per_owner",
+      "reason": "Requires Supabase Pro tier; owner declined to upgrade."
+    }
+  ]
+}
