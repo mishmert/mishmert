@@ -421,8 +421,14 @@ export const RULES = {
     check: (ctx) => {
       const count = ctx.totalCount[ctx.emp.id] || 0;
       if (count < ctx.idealShifts + 1) return { score: 0 };
+      // Only people who are actually scheduled (managers marked "not in the
+      // schedule" have no shifts and used to count as "below average").
       const someoneBelow = ctx.S.employees.some(
-        (o) => o.id !== ctx.emp.id && (ctx.totalCount[o.id] || 0) < ctx.idealShifts - 1
+        (o) =>
+          o.id !== ctx.emp.id &&
+          !o.is_deleted &&
+          !o.schedule_excluded &&
+          (ctx.totalCount[o.id] || 0) < ctx.idealShifts - 1
       );
       if (someoneBelow) return { blocked: true, reason: "אחרים מתחת לממוצע" };
       return { score: 0 };
