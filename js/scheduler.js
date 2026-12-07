@@ -24,7 +24,7 @@
 import { S } from "./state.js";
 import { pushScheduleHistory } from "./history.js";
 import { loadAvailSubmissions } from "./data.js";
-import { friendlyError, getWeekDates, toast } from "./utils.js";
+import { friendlyError, getWeekDates, toast, uiAlert } from "./utils.js";
 import { captureError } from "./sentry.js";
 import { sb } from "./sb.js";
 import { schedulableEmployees } from "./helpers.js";
@@ -386,18 +386,10 @@ export async function runSmartSchedule() {
       if (isWeekend) weekendCount[emp.id] = (weekendCount[emp.id] || 0) + 1;
     });
 
-    orderedShiftIds.forEach((shiftId, shIdx) => {
-      if (!writableShift(shiftId)) return;
+    // Candidates for one shift, best first (hard blocks removed).
+    const scoreShift = (shiftId) => {
       const lockedKey = dateStr + "|" + shiftId;
       const lockedEmpIds = S.lockedSlots[lockedKey] ? [...S.lockedSlots[lockedKey]] : [];
-
-      // כמה עובדים דרושים לכל משמרת (ניתן להגדיר בהגדרות)
-      const target = targetFor(shiftId, dayOfWeek);
-      // Count what's ALREADY in the slot (locked slots + fixed_shifts just placed above)
-      // so we don't over-fill a shift that already has its target met.
-      const currentlyAssigned = (newSched[dateStr][shiftId] || []).length;
-      if (currentlyAssigned >= target) return;
-      const need = target - currentlyAssigned;
 
       // Score available employees via the modular RULES engine (see const RULES up top).
       // Every hard block and every scoring rule the team defined is enforced consistently
@@ -475,6 +467,20 @@ export async function runSmartSchedule() {
           if (Math.abs(diff) < 5) return Math.random() - 0.5; // random tiebreaker
           return diff;
         });
+      return scored;
+    };
+
+    // Fill a shift up to `cap` people (its target at most).
+    const fillShift = (shiftId, cap, scoredIn) => {
+      if (!writableShift(shiftId)) return;
+      // כמה עובדים דרושים לכל משמרת (ניתן להגדיר בהגדרות)
+      const target = Math.min(cap, targetFor(shiftId, dayOfWeek));
+      // Count what's ALREADY in the slot (locked slots + fixed_shifts just placed above)
+      // so we don't over-fill a shift that already has its target met.
+      const currentlyAssigned = (newSched[dateStr][shiftId] || []).length;
+      if (currentlyAssigned >= target) return;
+      const need = target - currentlyAssigned;
+      const scored = scoredIn || scoreShift(shiftId);
 
       let toAdd;
       if (roleCountsFor(shiftId)) {
@@ -512,7 +518,32 @@ export async function runSmartSchedule() {
         shiftTypeCount[id][shiftId] = (shiftTypeCount[id][shiftId] || 0) + 1;
         if (isWeekend) weekendCount[id] = (weekendCount[id] || 0) + 1;
       });
-    });
+    };
+
+    // Phase 1 — coverage first: give every shift of the day one person,
+    // starting with the shift that the fewest people can work (e.g. a night
+    // most of the team blocked). Filling the 2-person morning first used to
+    // use up the only people who could do the night, leaving it empty.
+    const pending = orderedShiftIds.filter(
+      (id) =>
+        writableShift(id) &&
+        !isExtraShift(id) && // overlap shifts (בוקר ב׳) stay the sacrifice slot
+        targetFor(id, dayOfWeek) > 0 &&
+        !(newSched[dateStr][id] || []).length
+    );
+    while (pending.length) {
+      let best = null;
+      pending.forEach((id, i) => {
+        const sc = scoreShift(id);
+        // fewest candidates first; ties keep the day's rotation order
+        if (!best || sc.length < best.sc.length) best = { id, i, sc };
+      });
+      pending.splice(best.i, 1);
+      if (best.sc.length) fillShift(best.id, 1, best.sc);
+    }
+    // Phase 2 — the remaining places (second morning, extra shifts) in the
+    // day's usual order.
+    orderedShiftIds.forEach((shiftId) => fillShift(shiftId, Infinity));
   });
 
   // Balance pass — if employees are still under-assigned relative to THEIR OWN ideal, top them up.
@@ -882,6 +913,50 @@ export async function runSmartSchedule() {
   }
   if (swaps > 0) console.log("⚖️ Balance-swap pass: " + swaps + " swaps performed");
 
+  // Shifts left empty (main shifts only), with why nobody could take them —
+  // shown to the manager after saving so a gap is never silent.
+  const gaps = [];
+  weekDates.forEach((dObj) => {
+    const ds =
+      dObj.getFullYear() +
+      "-" +
+      String(dObj.getMonth() + 1).padStart(2, "0") +
+      "-" +
+      String(dObj.getDate()).padStart(2, "0");
+    idsForDow(dObj.getDay()).forEach((sid) => {
+      if (!writableShift(sid) || isExtraShift(sid)) return;
+      if (targetFor(sid, dObj.getDay()) < 1 || (newSched[ds]?.[sid] || []).length) return;
+      const blocked = [];
+      const away = [];
+      schedulableEmployees().forEach((emp) => {
+        const first = (emp.name || "").trim().split(" ")[0];
+        if (getBlockingVacation(emp.id, ds, sid)) away.push(first);
+        else if (
+          S.availSubmissions.some(
+            (x) =>
+              x.employee_id === emp.id &&
+              (x.slots || []).some(
+                (sl) => sl.date === ds && (sl.shift === sid || sl.shift === groupOf(sid))
+              )
+          )
+        )
+          blocked.push(first);
+      });
+      gaps.push(
+        DAYS[dObj.getDay()] +
+          " " +
+          dObj.getDate() +
+          "/" +
+          (dObj.getMonth() + 1) +
+          " — " +
+          (SHIFTS.find((x) => x.id === sid)?.label || sid) +
+          (blocked.length ? "\n   חסמו: " + blocked.join(", ") : "") +
+          (away.length ? "\n   בחופשה/היעדרות: " + away.join(", ") : "") +
+          "\n   השאר כבר משובצים באותו יום, במנוחה או הגיעו למקסימום"
+      );
+    });
+  });
+
   // Safety net: one person appears once per shift.
   Object.values(newSched).forEach((shifts) => {
     if (!shifts || typeof shifts !== "object") return;
@@ -980,6 +1055,12 @@ export async function runSmartSchedule() {
             ? "שיבוץ אוטומטי (פער " + spread + " משמרות) ✓"
             : "שיבוץ אוטומטי — פער " + spread + " משמרות ⚠";
       toast(fairnessMsg);
+      if (gaps.length)
+        uiAlert({
+          title:
+            "⚠ " + gaps.length + (gaps.length === 1 ? " משמרת נשארה ריקה" : " משמרות נשארו ריקות"),
+          message: "לא נמצא מי שיכול לעבוד בהן:\n\n" + gaps.join("\n\n"),
+        });
     } catch (err) {
       console.error("auto-schedule save failed:", err);
       captureError(err, { where: "runSmartSchedule.save" });
