@@ -721,6 +721,10 @@ export async function runSmartSchedule() {
                     const empAObj = S.employees.find((e) => e.id === empA);
                     const empBObj = S.employees.find((e) => e.id === empB);
                     if (!empAObj || !empBObj) continue;
+                    // Never trade someone into a shift they are already in
+                    // (this made the same person appear twice in one shift).
+                    if ((newSched[dateStr2][shiftId2] || []).includes(empA)) continue;
+                    if ((newSched[dateStr][shiftId] || []).includes(empB)) continue;
                     // Doesn't already work that day / another shift
                     const empAOtherToday = SHIFTS.some(
                       (s) => s.id !== shiftId2 && (newSched[dateStr2]?.[s.id] || []).includes(empA)
@@ -866,9 +870,9 @@ export async function runSmartSchedule() {
     // Execute the swap
     const { empA, empB, dateA, shiftA, dateB, shiftB } = bestSwap;
     newSched[dateA][shiftA] = newSched[dateA][shiftA].filter((id) => id !== empA);
-    newSched[dateA][shiftA].push(empB);
+    if (!newSched[dateA][shiftA].includes(empB)) newSched[dateA][shiftA].push(empB);
     newSched[dateB][shiftB] = newSched[dateB][shiftB].filter((id) => id !== empB);
-    newSched[dateB][shiftB].push(empA);
+    if (!newSched[dateB][shiftB].includes(empA)) newSched[dateB][shiftB].push(empA);
     // Update counters
     shiftTypeCount[empA][shiftA] = Math.max(0, (shiftTypeCount[empA][shiftA] || 0) - 1);
     shiftTypeCount[empA][shiftB] = (shiftTypeCount[empA][shiftB] || 0) + 1;
@@ -878,6 +882,13 @@ export async function runSmartSchedule() {
   }
   if (swaps > 0) console.log("⚖️ Balance-swap pass: " + swaps + " swaps performed");
 
+  // Safety net: one person appears once per shift.
+  Object.values(newSched).forEach((shifts) => {
+    if (!shifts || typeof shifts !== "object") return;
+    Object.keys(shifts).forEach((sh) => {
+      if (Array.isArray(shifts[sh])) shifts[sh] = [...new Set(shifts[sh])];
+    });
+  });
   S.schedule = newSched;
   // Job roles: give every assigned person an explicit seat (role) in the
   // shifts that ask for roles; drop seats of people no longer there.
