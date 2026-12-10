@@ -661,6 +661,8 @@ export async function publishWeek(type) {
             label: sh.label + (seat ? " · " + seat.name : ""),
             role: seat ? seat.name : null,
             hours: startTime + "–" + endTime,
+            // Highlighted in the email ("השעות שונות מהרגיל").
+            isCustomHours: !!ch && (ch.start !== sh.start || ch.end !== sh.end),
             color: sh.color,
             tags: tags,
             note: freeText,

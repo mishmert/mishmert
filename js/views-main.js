@@ -2589,6 +2589,21 @@ export function viewCellEditor(date, shiftId) {
               existingEditor.remove();
               return;
             }
+            const autoSaveHours = () => {
+              const s = document.getElementById("ch-start-" + chKey.replace(/[|]/g, "_"))?.value;
+              const en = document.getElementById("ch-end-" + chKey.replace(/[|]/g, "_"))?.value;
+              if (!s || !en) return;
+              const prev = S.customHours[chKey];
+              if (prev ? prev.start === s && prev.end === en : s === sh.start && en === sh.end)
+                return;
+              if (s === sh.start && en === sh.end) delete S.customHours[chKey];
+              else S.customHours[chKey] = { start: s, end: en };
+              saveScheduleToDB();
+              // No toast here: toast() re-renders, which would close this inline
+              // editor while the user is still picking the end time.
+              const ok = document.getElementById("hours-editor-" + chKey.replace(/[|]/g, "_"));
+              if (ok) ok.style.borderColor = "#10B981";
+            };
             const editorDiv = e(
               "div",
               {
@@ -2608,6 +2623,9 @@ export function viewCellEditor(date, shiftId) {
                   class: "fi",
                   style: "font-size:12px;padding:6px 8px;border-radius:6px",
                   id: "ch-start-" + chKey.replace(/[|]/g, "_"),
+                  // Save as soon as a time is picked — closing the cell without
+                  // pressing "שמור" used to silently drop the change.
+                  onchange: () => autoSaveHours(),
                 }),
                 e("span", { style: "color:var(--c-line2);font-size:11px" }, "—"),
                 e("input", {
@@ -2616,6 +2634,7 @@ export function viewCellEditor(date, shiftId) {
                   class: "fi",
                   style: "font-size:12px;padding:6px 8px;border-radius:6px",
                   id: "ch-end-" + chKey.replace(/[|]/g, "_"),
+                  onchange: () => autoSaveHours(),
                 }),
                 e(
                   "button",
