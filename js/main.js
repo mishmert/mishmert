@@ -223,6 +223,8 @@ window.addEventListener("vite:preloadError", (ev) => {
 if (document.body) applyLang(cachedLang());
 else document.addEventListener("DOMContentLoaded", () => applyLang(cachedLang()));
 
+// Scroll positions saved by a render whose rAF restore hasn't run yet.
+let _pendingScroll = null;
 export function render() {
   if (S.profile?.lang) applyLang(S.profile.lang);
   // Persist current avail-draft (cheap; no-op when nothing to save).
@@ -230,10 +232,18 @@ export function render() {
   const app = $("app");
   // Preserve scroll position across the render, otherwise every state change causes the
   // page to jump back to the top (very noticeable on mobile when clicking a shift cell).
-  const savedScroll = window.scrollY;
+  // html/body are height:100% with overflow-x:hidden, so on most browsers the
+  // <body> element is the scroller and window.scrollY stays 0. Save both.
+  // If an earlier render in this same frame hasn't restored its scroll yet,
+  // the DOM we'd measure is the fresh (unscrolled) one — reuse that render's
+  // saved positions instead, or two quick renders jump back to the start.
+  const _p = _pendingScroll;
+  const savedScroll = _p ? _p.win : window.scrollY;
+  const savedBodyScroll = _p ? _p.body : document.body.scrollTop;
   // Also preserve horizontal scroll of the schedule table wrapper (RTL: measured from right).
   const oldSchedWrap = app.querySelector(".sched-wrap");
-  const savedSchedScrollLeft = oldSchedWrap ? oldSchedWrap.scrollLeft : null;
+  const savedSchedScrollLeft = _p ? _p.sched : oldSchedWrap ? oldSchedWrap.scrollLeft : null;
+  const myScroll = { win: savedScroll, body: savedBodyScroll, sched: savedSchedScrollLeft };
   app.innerHTML = "";
 
   if (S.view === "loading") {
@@ -568,8 +578,11 @@ export function render() {
 
   // Restore scroll position after the DOM is rebuilt so users don't jump to top on every
   // interaction. rAF ensures the new DOM has been laid out before we scroll.
+  _pendingScroll = myScroll;
   requestAnimationFrame(() => {
+    if (_pendingScroll === myScroll) _pendingScroll = null;
     if (savedScroll > 0) window.scrollTo(0, savedScroll);
+    if (savedBodyScroll > 0) document.body.scrollTop = savedBodyScroll;
     const newSchedWrap = app.querySelector(".sched-wrap");
     if (newSchedWrap) {
       if (savedSchedScrollLeft !== null) {
