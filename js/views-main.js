@@ -157,6 +157,17 @@ import {
 // Schedule editing needs the 'schedule' permission; without it the grid is read-only.
 const canSched = () => isManager() && can("schedule");
 
+// True when the device has a mouse or trackpad (even if it also has a touch
+// screen). HTML5 drag & drop in the schedule grid is enabled only then.
+function canMouseDrag() {
+  try {
+    if (window.matchMedia) return window.matchMedia("(any-pointer: fine)").matches;
+  } catch {
+    /* old browser */
+  }
+  return !("ontouchstart" in window);
+}
+
 export function viewHeader() {
   const pendingVacs = S.vacations.filter((v) => v.status === "pending").length;
   const pendingSwaps = (S.swaps || []).filter(
@@ -1398,7 +1409,9 @@ export function viewSchedule() {
       const empIds = S.schedule[date]?.[shift.id] || [];
       const isSel = S.selectedCell?.date === date && S.selectedCell?.shift === shift.id;
       const canEdit = canSched() && writableShift(shift.id);
-      const _isTouchDev = "ontouchstart" in window || navigator.maxTouchPoints > 0;
+      // Drag needs a mouse/trackpad. Touch-screen laptops report touch support
+      // too, so test for a fine pointer instead of "has touch".
+      const _isTouchDev = !canMouseDrag();
       const tdProps = {
         class: isSel ? "selected" : "",
         style: "--shift-color:" + shift.color + (canEdit ? ";cursor:pointer" : ";cursor:default"),
@@ -1584,7 +1597,7 @@ export function viewSchedule() {
             style: `background:${isHighlighted ? col + "44" : col + "22"};border:${isHighlighted ? "2px" : "1px"} solid ${isHighlighted ? col : col + "44"};color:${col};opacity:${isFilteredOut ? "0.2" : "1"};${isHighlighted ? "box-shadow:0 0 8px " + col + "44;" : ""};cursor:${isManager() ? "grab" : "default"}`,
           };
           // Drag & drop only on desktop (not touch devices)
-          const isTouchDevice = "ontouchstart" in window || navigator.maxTouchPoints > 0;
+          const isTouchDevice = !canMouseDrag();
           if (canSched() && !isTouchDevice) {
             chipProps.draggable = "true";
             chipProps.ondragstart = (ev) => {
