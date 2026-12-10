@@ -2518,5 +2518,9 @@ export const DICT = {
   ],
   אין: ["None", "Нет"],
   "שינוי תפקיד": ["Role change", "Смена роли"],
+  "החשבון הוסר מהעסק. לפרטים פנו למנהל.": [
+    "Your account was removed from the business. Contact your manager for details.",
+    "Ваш аккаунт удалён из организации. Обратитесь к менеджеру.",
+  ],
   כללי: ["General", "Общее"],
 };

@@ -122,6 +122,23 @@ export async function loadAll(user) {
     return;
   }
 
+  // Removed from the business → no access (the DB already hides all business
+  // data from a deleted profile; this just signs them out with a clear message).
+  if (profile.is_deleted) {
+    try {
+      localStorage.removeItem("offlineCache_" + user.id);
+    } catch {
+      /* storage unavailable */
+    }
+    await sb.auth.signOut().catch(() => {});
+    S.user = null;
+    S.profile = null;
+    S.view = "login";
+    render();
+    toast("החשבון הוסר מהעסק. לפרטים פנו למנהל.", "err");
+    return;
+  }
+
   // 🛡️ הגנה: אם למשתמש המחובר חסר שם במסד הנתונים, ניתן לו שם זמני
   profile.name = profile.name || "משתמש ללא שם";
 
