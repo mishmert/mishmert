@@ -37,13 +37,17 @@ export function schedulableEmployees() {
 }
 
 // Per-business feature toggles, controlled by the platform super admin.
+// Opt-in features: off unless the business turned them on explicitly.
+const OPT_IN_FEATURES = new Set(["weekend_rotation"]);
 export function isFeatureEnabled(key) {
-  return S.business?.enabled_features?.[key] !== false;
+  const v = S.business?.enabled_features?.[key];
+  return OPT_IN_FEATURES.has(key) ? v === true : v !== false;
 }
 export const SA_NAV_FEATURE_MAP = {
   qualifications: "qualifications",
   swaps: "swaps",
   swaps_nav: "swaps",
+  weekend: "weekend_rotation",
 };
 // Manager tabs that need a permission (see roles.js can()).
 export const NAV_PERM_MAP = {

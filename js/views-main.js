@@ -201,6 +201,7 @@ export function viewHeader() {
           badgeClass: "badge-purple",
         },
         { id: "analytics", icon: "📊", label: "אנליטיקה" },
+        { id: "weekend", icon: "🔁", label: "סבב סופ״ש" },
         { id: "empview", icon: "👤", label: "עובד" },
         { id: "settings", icon: "⚙️", label: "הגדרות" },
         ...platformTab(),

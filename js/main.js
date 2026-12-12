@@ -27,6 +27,7 @@
 // Loaded first so a crash in any later module import still gets reported.
 import { billingBanner } from "./billing.js";
 import { viewPlatform } from "./platform.js";
+import { viewWeekendRotation } from "./weekend-rotation.js";
 import { viewLanding } from "./landing.js";
 import { needsOnboarding, viewOnboarding, viewSetupPending } from "./onboarding.js";
 import { ic, hasIcon, iconizeEmoji } from "./icons.js";
@@ -348,6 +349,8 @@ export function render() {
     else if (S.view === "qualifications" && isManager() && isFeatureEnabled("qualifications"))
       main.appendChild(viewQualifications());
     else if (S.view === "analytics" && isManager()) main.appendChild(viewAnalytics());
+    else if (S.view === "weekend" && isManager() && isFeatureEnabled("weekend_rotation"))
+      main.appendChild(viewWeekendRotation());
     else if (S.view === "platform" && S.profile?.is_super_admin) main.appendChild(viewPlatform());
 
     appWrap.appendChild(main);
@@ -388,6 +391,7 @@ export function render() {
           { id: "vacations", icon: "🌴", label: "היעדרויות", badge: pendingVacs2 },
           { id: "swaps", icon: "🔄", label: "חילופים" },
           { id: "analytics", icon: "📊", label: "אנליטיקה" },
+          { id: "weekend", icon: "🔁", label: "סבב סופ״ש" },
           { id: "settings", icon: "⚙️", label: "הגדרות" },
         ];
     const filteredBottomTabs = filterNavByFeatures(bottomTabs);
