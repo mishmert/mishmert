@@ -1,0 +1,129 @@
+{
+  "report": "mishmert-pt-report-2026-12-13",
+  "engagement": "2026-W50",
+  "project_id": "zszlqoisokjgvplrcbic",
+  "generated_at": "2026-12-13T03:41:00Z",
+  "pdf_sha256": "3438e7e89525df952e43dcb72b50de0ba3afb3a943b30c17d325f4f272e5b2ec",
+  "pdf_bytes": 143783,
+  "pdf_pages": 25,
+  "summary": {
+    "critical": 0,
+    "high": 0,
+    "medium": 0,
+    "low": 2,
+    "info": 6,
+    "total": 8
+  },
+  "posture_grade": "B",
+  "posture_delta_from_prior": "0 (B → B)",
+  "live_dast_performed": false,
+  "live_dast_blocked_reason": "Scheduled-task environment egress policy denied HTTPS CONNECT to mishmert.com, mishmert.github.io, Supabase host, and public DoH endpoints. See MSH-202650-008.",
+  "repo_head": "ff175fd61ca99dd2e038d5eabde9da61a1f93ad8",
+  "findings": [
+    {
+      "id": "MSH-202650-001",
+      "title": "Transitive dev dependency `cross-spawn` <7.1.0 (Windows CLI command-injection)",
+      "severity": "LOW",
+      "cvss_score": 3.1,
+      "cvss_vector": "AV:L/AC:H/PR:L/UI:R/S:U/C:L/I:L/A:L",
+      "cwe": ["CWE-78", "CWE-88"],
+      "status": "open_carryover",
+      "fingerprint": "npm:cross-spawn:ghsa-ghv9-86vm-4v8m",
+      "carryover_of": "MSH-202649-001"
+    },
+    {
+      "id": "MSH-202650-002",
+      "title": "Transitive dev dependency `minimatch` proto-key cache-weight bypass",
+      "severity": "LOW",
+      "cvss_score": 2.0,
+      "cvss_vector": "AV:L/AC:H/PR:L/UI:R/S:U/C:N/I:L/A:N",
+      "cwe": ["CWE-1321"],
+      "status": "open_carryover",
+      "fingerprint": "npm:minimatch:ghsa-3924-r96c-gp9w",
+      "carryover_of": "MSH-202649-002"
+    },
+    {
+      "id": "MSH-202650-003",
+      "title": "Tables `swaps` and `swap_requests` lack self-swap CHECK constraints",
+      "severity": "INFO",
+      "cvss_score": 2.4,
+      "cvss_vector": "AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:L/A:N",
+      "cwe": ["CWE-20"],
+      "status": "open_carryover",
+      "fingerprint": "db:swaps:no_self_swap_check",
+      "carryover_of": "MSH-202649-003"
+    },
+    {
+      "id": "MSH-202650-004",
+      "title": "Cloudflare transform-rule cosmetic: nested HSTS header tokens",
+      "severity": "INFO",
+      "cvss_score": 0.0,
+      "cvss_vector": "AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:N/A:N",
+      "cwe": ["CWE-16"],
+      "status": "open_carryover",
+      "fingerprint": "cf:transform_rule:nested_header_tokens",
+      "carryover_of": "MSH-202649-004"
+    },
+    {
+      "id": "MSH-202650-005",
+      "title": "Service worker caches all GETs via network-first without hash/integrity verification",
+      "severity": "INFO",
+      "cvss_score": 2.4,
+      "cvss_vector": "AV:L/AC:H/PR:L/UI:R/S:U/C:L/I:L/A:N",
+      "cwe": ["CWE-345"],
+      "status": "open_carryover",
+      "fingerprint": "sw:network_first:no_integrity",
+      "carryover_of": "MSH-202649-007"
+    },
+    {
+      "id": "MSH-202650-006",
+      "title": "7 tables carry dual permissive RLS policies for the same role+action (deliberate design)",
+      "severity": "INFO",
+      "cvss_score": 1.0,
+      "cvss_vector": "AV:N/AC:H/PR:L/UI:N/S:U/C:N/I:N/A:L",
+      "cwe": ["CWE-1050"],
+      "status": "open_by_design",
+      "fingerprint": "rls:multi_permissive:7",
+      "carryover_of": "MSH-202649-009"
+    },
+    {
+      "id": "MSH-202650-007",
+      "title": "Historical self-approved vacation requests by the business owner (3 rows, owner-only today)",
+      "severity": "INFO",
+      "cvss_score": 2.0,
+      "cvss_vector": "AV:N/AC:L/PR:H/UI:N/S:U/C:N/I:L/A:N",
+      "cwe": ["CWE-287", "CWE-840"],
+      "status": "open_by_design",
+      "fingerprint": "biz_logic:vacations:self_approve_owner"
+    },
+    {
+      "id": "MSH-202650-008",
+      "title": "Live DAST (ZAP, Nuclei, Nikto, testssl) blocked by scheduled-task environment egress policy",
+      "severity": "INFO",
+      "cvss_score": 0.0,
+      "cvss_vector": "AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:N/A:N",
+      "cwe": [],
+      "status": "environmental",
+      "fingerprint": "env:egress_policy:live_blocked",
+      "carryover_of": "MSH-202649-008"
+    }
+  ],
+  "resolved_since_last_week": [],
+  "new_since_last_week": [],
+  "reclassified_since_last_week": [
+    "MSH-202649-005 → folded into Appendix B.2",
+    "MSH-202649-006 → folded into Appendix B.2"
+  ],
+  "out_of_scope_per_owner": [
+    {
+      "label": "auth_leaked_password_protection",
+      "formerly_tracked_as": [
+        "MSH-202646-005",
+        "MSH-202647-009",
+        "MSH-202648-005"
+      ],
+      "status": "out_of_scope_per_owner",
+      "reason": "Requires Supabase Pro tier; owner declined to upgrade."
+    }
+  ]
+}
