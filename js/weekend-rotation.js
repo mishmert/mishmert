@@ -187,7 +187,7 @@ function compute(data, targetStart, lookback) {
     const recent = (lastBySlotGlobal[slot.key] || []).slice(0, 3);
     const assignedNow = rows.filter((r) => r.target.includes(slot.key));
     const candidates = rows
-      .filter((r) => canEverWork(r.emp, slot) && !r.target.includes(slot.key))
+      .filter((r) => canEverWork(r.emp, slot))
       .map((r) => {
         const ids = idsForDow(slot.dow).filter((id) => groupOf(id) === slot.group);
         const vac = ids.some((id) => getBlockingVacation(r.emp.id, slot.date, id));
@@ -222,11 +222,15 @@ const chip = (text, color, extra = "") =>
 
 const nameOf = (id) => (S.employees || []).find((x) => x.id === id)?.name || "—";
 
+// Pure rotation: the order ignores blocks and vacations on purpose — it says
+// whose turn it is, the manager decides what to do with that.
 function slotCard(s) {
   const { slot, recent, assignedNow, candidates } = s;
-  const free = candidates.filter((c) => !c.blocked && !c.vac);
-  const top = free.slice(0, 3);
-  const out = free.length === 0;
+  const since = (c) =>
+    c.lastHere
+      ? "לאחרונה " + ddmm(c.lastHere) + " (לפני " + weeksBetween(c.lastHere, slot.date) + " שב׳)"
+      : "לא עשה בתקופה";
+  const first = candidates[0];
   return div("card", [
     e(
       "div",
@@ -239,68 +243,67 @@ function slotCard(s) {
         e("div", { style: "font-size:12px;color:var(--c-muted)" }, ddmm(slot.date)),
       ]
     ),
+    first
+      ? e(
+          "div",
+          {
+            style: `padding:12px;border-radius:12px;background:${slot.color}1a;border:1px solid ${slot.color}55;margin-bottom:12px`,
+          },
+          [
+            e("div", { style: "font-size:12px;color:var(--c-muted)" }, "לפי הסבב תורו של"),
+            e(
+              "div",
+              { style: "font-size:20px;font-weight:900;color:var(--c-text);margin:2px 0" },
+              first.r.emp.name
+            ),
+            e("div", { style: "font-size:12px;color:var(--c-muted)" }, since(first)),
+          ]
+        )
+      : e(
+          "div",
+          { style: "font-size:13px;color:var(--c-muted);margin-bottom:12px" },
+          "אין עובדים שעובדים במשמרת הזו"
+        ),
     assignedNow.length
       ? e("div", { style: "margin-bottom:10px;font-size:13px;color:var(--c-text2)" }, [
           "משובץ כרגע: ",
           ...assignedNow.map((r) => chip(r.emp.name, "#10B981", "margin-inline-start:4px")),
         ])
       : null,
+    e("div", { style: "font-size:12px;color:var(--c-muted);margin-bottom:4px" }, "סדר הסבב"),
+    e(
+      "div",
+      { style: "display:flex;flex-direction:column;gap:4px;margin-bottom:12px" },
+      candidates.map((c, i) =>
+        e(
+          "div",
+          {
+            style:
+              "display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 10px;border-radius:8px;background:var(--c-bg);border:1px solid var(--c-line)",
+          },
+          [
+            e(
+              "span",
+              { style: "font-weight:700;color:var(--c-text);font-size:13px" },
+              i + 1 + ". " + c.r.emp.name
+            ),
+            e(
+              "span",
+              { style: "font-size:11px;color:var(--c-muted);white-space:nowrap" },
+              since(c)
+            ),
+          ]
+        )
+      )
+    ),
     e("div", { style: "font-size:12px;color:var(--c-muted);margin-bottom:4px" }, "עשו לאחרונה"),
     e(
       "div",
-      { style: "display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px" },
+      { style: "display:flex;flex-wrap:wrap;gap:6px" },
       recent.length
         ? recent.map((x) => chip(nameOf(x.empId) + " · " + ddmm(x.date), "#64748B"))
         : [e("span", { style: "font-size:12px;color:var(--c-muted)" }, "אין נתונים בתקופה")]
     ),
-    e("div", { style: "font-size:12px;color:var(--c-muted);margin-bottom:4px" }, "הבאים בתור"),
-    out
-      ? e(
-          "div",
-          { style: "font-size:13px;color:var(--t-red);font-weight:700" },
-          "כולם חסמו או בחופשה בסופ״ש הזה"
-        )
-      : e(
-          "div",
-          { style: "display:flex;flex-direction:column;gap:6px" },
-          top.map((c, i) =>
-            e(
-              "div",
-              {
-                style:
-                  "display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;border-radius:10px;background:var(--c-bg);border:1px solid var(--c-line)",
-              },
-              [
-                e(
-                  "span",
-                  { style: "font-weight:800;color:var(--c-text)" },
-                  i + 1 + ". " + c.r.emp.name
-                ),
-                e(
-                  "span",
-                  { style: "font-size:12px;color:var(--c-muted)" },
-                  c.lastHere
-                    ? "לאחרונה " +
-                        ddmm(c.lastHere) +
-                        " (לפני " +
-                        weeksBetween(c.lastHere, slot.date) +
-                        " שב׳)"
-                    : "לא עשה בתקופה"
-                ),
-              ]
-            )
-          )
-        ),
-    (() => {
-      const blocked = candidates.filter((c) => c.blocked || c.vac);
-      if (!blocked.length) return null;
-      return e(
-        "div",
-        { style: "margin-top:10px;font-size:12px;color:var(--c-muted)" },
-        "לא זמינים: " +
-          blocked.map((c) => c.r.emp.name + (c.vac ? " (חופשה)" : " (חסם)")).join(", ")
-      );
-    })(),
   ]);
 }
 
