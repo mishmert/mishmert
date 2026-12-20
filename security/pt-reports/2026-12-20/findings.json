@@ -1,0 +1,163 @@
+{
+  "report": "mishmert-pt-report-2026-12-20",
+  "engagement": "2026-W51",
+  "project_id": "zszlqoisokjgvplrcbic",
+  "generated_at": "2026-12-20T01:55:00Z",
+  "pdf_sha256": null,
+  "pdf_bytes": null,
+  "pdf_pages": null,
+  "pdf_delivered": false,
+  "pdf_delivery_blocked_reason": "Sandbox container became unresponsive mid-run (bash tool hung, WebFetch provenance withdrew, DAST toolchain install only completed 25+ min after start). Partial evidence was collected before the stall; no PDF was built because the live-DAST half of the methodology never ran. See MSH-202651-009.",
+  "summary": {
+    "critical": 0,
+    "high": 0,
+    "medium": 0,
+    "low": 2,
+    "info": 7,
+    "total": 9
+  },
+  "posture_grade": "B",
+  "posture_delta_from_prior": "0 (B → B)",
+  "live_dast_performed": false,
+  "live_dast_blocked_reason": "MSH-202651-009: sandbox-container stall this week (new); the prior weeks' egress-policy block is not the cause this cycle.",
+  "repo_head": "4adb4bef5b6c161ef3812c0f5fff48136e028f18",
+  "verified_this_run": [
+    "Supabase security advisors (live, all three lints)",
+    "RLS coverage matrix across all 27 public tables",
+    "search_path = '' on all 51 SECURITY DEFINER functions in public",
+    "rapid-action v48 source (verify_jwt=false retained intentionally; composite rate-limit key resists XFF rotation; INTERNAL_TYPES cron-only gate; URL allowlist)",
+    "admin---reset---mfa v6 and admin-reset-mfa v4 in-sync (CORS allowlist, SDK AAL accessor, AAL2 required, owner-only for other managers, self-reset refused)",
+    "Frontend secret scan (js/sb.js embeds publishable key only; no service_role, Resend, or VAPID private key client-side)",
+    "pg_cron jobs (3 active, all SECURITY DEFINER over localhost)"
+  ],
+  "not_re_verified_this_run": [
+    "Full gitleaks / trufflehog sweep of git history",
+    "npm audit against dev dependencies (MSH-202651-001, MSH-202651-002 carry over as last known)",
+    "testssl.sh / nuclei / nikto / wapiti against https://mishmert.com/",
+    "Cloudflare header response (last fresh capture: security/live-headers/2026-12-19.txt, two days old)"
+  ],
+  "findings": [
+    {
+      "id": "MSH-202651-001",
+      "title": "Transitive dev dependency `cross-spawn` <7.1.0 (Windows CLI command-injection)",
+      "severity": "LOW",
+      "cvss_score": 3.1,
+      "cvss_vector": "AV:L/AC:H/PR:L/UI:R/S:U/C:L/I:L/A:L",
+      "cwe": ["CWE-78", "CWE-88"],
+      "status": "open_carryover_unverified",
+      "fingerprint": "npm:cross-spawn:ghsa-ghv9-86vm-4v8m",
+      "carryover_of": "MSH-202650-001",
+      "note": "Not re-verified this week (npm audit not run)."
+    },
+    {
+      "id": "MSH-202651-002",
+      "title": "Transitive dev dependency `minimatch` proto-key cache-weight bypass",
+      "severity": "LOW",
+      "cvss_score": 2.0,
+      "cvss_vector": "AV:L/AC:H/PR:L/UI:R/S:U/C:N/I:L/A:N",
+      "cwe": ["CWE-1321"],
+      "status": "open_carryover_unverified",
+      "fingerprint": "npm:minimatch:ghsa-3924-r96c-gp9w",
+      "carryover_of": "MSH-202650-002",
+      "note": "Not re-verified this week (npm audit not run)."
+    },
+    {
+      "id": "MSH-202651-003",
+      "title": "Tables `swaps` and `swap_requests` lack self-swap CHECK constraints",
+      "severity": "INFO",
+      "cvss_score": 2.4,
+      "cvss_vector": "AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:L/A:N",
+      "cwe": ["CWE-20"],
+      "status": "open_carryover",
+      "fingerprint": "db:swaps:no_self_swap_check",
+      "carryover_of": "MSH-202650-003"
+    },
+    {
+      "id": "MSH-202651-004",
+      "title": "Cloudflare transform-rule cosmetic: nested HSTS header tokens",
+      "severity": "INFO",
+      "cvss_score": 0.0,
+      "cvss_vector": "AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:N/A:N",
+      "cwe": ["CWE-16"],
+      "status": "open_carryover_unverified",
+      "fingerprint": "cf:transform_rule:nested_header_tokens",
+      "carryover_of": "MSH-202650-004",
+      "note": "CF header response not freshly captured this run; last evidence 2026-12-19."
+    },
+    {
+      "id": "MSH-202651-005",
+      "title": "Service worker caches all GETs via network-first without hash/integrity verification",
+      "severity": "INFO",
+      "cvss_score": 2.4,
+      "cvss_vector": "AV:L/AC:H/PR:L/UI:R/S:U/C:L/I:L/A:N",
+      "cwe": ["CWE-345"],
+      "status": "open_carryover",
+      "fingerprint": "sw:network_first:no_integrity",
+      "carryover_of": "MSH-202650-005"
+    },
+    {
+      "id": "MSH-202651-006",
+      "title": "7 tables carry dual permissive RLS policies for the same role+action (deliberate design)",
+      "severity": "INFO",
+      "cvss_score": 1.0,
+      "cvss_vector": "AV:N/AC:H/PR:L/UI:N/S:U/C:N/I:N/A:L",
+      "cwe": ["CWE-1050"],
+      "status": "open_by_design",
+      "fingerprint": "rls:multi_permissive:7",
+      "carryover_of": "MSH-202650-006"
+    },
+    {
+      "id": "MSH-202651-007",
+      "title": "Historical self-approved vacation requests by the business owner (3 rows, owner-only today)",
+      "severity": "INFO",
+      "cvss_score": 2.0,
+      "cvss_vector": "AV:N/AC:L/PR:H/UI:N/S:U/C:N/I:L/A:N",
+      "cwe": ["CWE-287", "CWE-840"],
+      "status": "open_by_design",
+      "fingerprint": "biz_logic:vacations:self_approve_owner",
+      "carryover_of": "MSH-202650-007"
+    },
+    {
+      "id": "MSH-202651-008",
+      "title": "22 authenticated-callable SECURITY DEFINER RPCs and 2 anon-callable (invite-validator) RPCs — intended, each gated internally",
+      "severity": "INFO",
+      "cvss_score": 1.0,
+      "cvss_vector": "AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L",
+      "cwe": ["CWE-269"],
+      "status": "open_by_design",
+      "fingerprint": "sdef:rpc_exposure:intended",
+      "note": "Advisor warnings 0028/0029. Every function has search_path='' and an internal gate (is_platform_admin/is_admin_aal2/has_perm/token_validation). Documented as accepted risk."
+    },
+    {
+      "id": "MSH-202651-009",
+      "title": "Live DAST (ZAP, Nuclei, Nikto, testssl, gitleaks history sweep) not performed — sandbox container stalled mid-run",
+      "severity": "INFO",
+      "cvss_score": 0.0,
+      "cvss_vector": "AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:N/A:N",
+      "cwe": [],
+      "status": "environmental_new",
+      "fingerprint": "env:sandbox_stall:live_blocked",
+      "note": "Different cause from the prior weeks' egress-policy block (MSH-202650-008). Mitigation: pre-install DAST toolchain in the scheduled-task prompt so install doesn't race the session timeout."
+    }
+  ],
+  "resolved_since_last_week": [],
+  "new_since_last_week": [
+    "MSH-202651-008 (explicit documentation of the 22+2 SECURITY DEFINER RPC advisor warnings as accepted-design — not a regression, just making the scanner noise explicit in the register)",
+    "MSH-202651-009 (new environmental cause for the DAST gap this cycle)"
+  ],
+  "reclassified_since_last_week": [
+    "MSH-202650-008 (egress-policy DAST block) → closed-for-this-cycle; replaced by MSH-202651-009 (sandbox-stall DAST block). Both are environmental, neither is a product defect."
+  ],
+  "out_of_scope_per_owner": [
+    {
+      "label": "auth_leaked_password_protection",
+      "formerly_tracked_as": [
+        "MSH-202646-005",
+        "MSH-202647-009",
+        "MSH-202648-005"
+      ],
+      "status": "out_of_scope_per_owner",
+      "reason": "Requires Supabase Pro tier; owner declined to upgrade. Advisor still surfaces it; dropped per engagement rules."
+    }
+  ]
+}
