@@ -80,6 +80,9 @@ import {
   fmtDate,
   isFeatureEnabled,
   schedulableEmployees,
+  isWeekendTotal,
+  weekendLimit,
+  WEEKEND_TOTAL_ROW,
 } from "./helpers.js";
 import { APP_URL } from "./email.js";
 import {
@@ -2325,7 +2328,7 @@ export function viewManagerBlocks() {
         Object.entries(S.availDraft).forEach(([key, val]) => {
           if (!val) return;
           const [di, sid] = key.split("|");
-          if (sid !== shiftId) return;
+          if (sid !== shiftId && !(isWE && isWeekendTotal(blockLimits))) return;
           const dt = new Date(targetDates[parseInt(di)] + "T00:00:00");
           const dayIsWE = isWeekendDow(dt.getDay());
           if (dayIsWE === isWE) count++;
@@ -2543,8 +2546,11 @@ export function viewManagerBlocks() {
                     { style: "font-size:11px;color:#A855F7;font-weight:700;margin-bottom:6px" },
                     dayGroupLabel(true)
                   ),
-                  ...blockOptionsFor(true).map((sh) => {
-                    const lim = blockLimits.weekend?.[sh.id] ?? 1;
+                  ...(isWeekendTotal(blockLimits)
+                    ? [WEEKEND_TOTAL_ROW]
+                    : blockOptionsFor(true)
+                  ).map((sh) => {
+                    const lim = weekendLimit(blockLimits, sh.id);
                     const used = getMgrBlockCount(sh.id, true);
                     return e(
                       "div",
@@ -2653,7 +2659,7 @@ export function viewManagerBlocks() {
           const key = di + "|" + sh.id;
           const picked = !!S.availDraft[key];
           const shiftLimit = isWeekend
-            ? (blockLimits.weekend?.[sh.id] ?? 1)
+            ? weekendLimit(blockLimits, sh.id)
             : (blockLimits.weekday?.[sh.id] ?? 3);
           const shiftUsed = getMgrBlockCount(sh.id, isWeekend);
           // Limits are the employee's own quota; a manager filling in for

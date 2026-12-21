@@ -125,3 +125,11 @@ export function isNavActive(empOnly, navId) {
   };
   return (tabToNav[S.empViewTab] || ["empview"]).includes(navId);
 }
+
+// Weekend block quota: per shift group (default) or one total for the whole
+// weekend (block_limits.weekend_mode === "total", block_limits.weekend_total).
+export const isWeekendTotal = (bl) => bl?.weekend_mode === "total";
+export function weekendLimit(bl, shiftId) {
+  return isWeekendTotal(bl) ? (bl.weekend_total ?? 2) : (bl?.weekend?.[shiftId] ?? 1);
+}
+export const WEEKEND_TOTAL_ROW = { id: "__total", label: "סה״כ סופ״ש", color: "#A855F7" };

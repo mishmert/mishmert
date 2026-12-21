@@ -68,6 +68,9 @@ import {
   isFeatureEnabled,
   isNavActive,
   schedulableEmployees,
+  isWeekendTotal,
+  weekendLimit,
+  WEEKEND_TOTAL_ROW,
 } from "./helpers.js";
 import {
   btn,
@@ -6086,7 +6089,7 @@ export function viewEmpView() {
         Object.entries(S.availDraft).forEach(([key, val]) => {
           if (!val) return;
           const [di, sid] = key.split("|");
-          if (sid !== shiftId) return;
+          if (sid !== shiftId && !(isWeekend && isWeekendTotal(blockLimits))) return;
           const dt = new Date(targetDates[parseInt(di)] + "T00:00:00");
           const isWE = isWeekendDow(dt.getDay());
           if (isWE === isWeekend) count++;
@@ -6245,8 +6248,11 @@ export function viewEmpView() {
                     { style: "font-size:11px;color:#A855F7;font-weight:700;margin-bottom:6px" },
                     dayGroupLabel(true)
                   ),
-                  ...blockOptionsFor(true).map((sh) => {
-                    const lim = blockLimits.weekend?.[sh.id] ?? 1;
+                  ...(isWeekendTotal(blockLimits)
+                    ? [WEEKEND_TOTAL_ROW]
+                    : blockOptionsFor(true)
+                  ).map((sh) => {
+                    const lim = weekendLimit(blockLimits, sh.id);
                     const used = getBlockCount(sh.id, true);
                     return e(
                       "div",
@@ -6359,7 +6365,7 @@ export function viewEmpView() {
             const picked = !!S.availDraft[key];
             const isWeekend = isWeekendDay;
             const shiftLimit = isWeekend
-              ? (blockLimits.weekend?.[sh.id] ?? 1)
+              ? weekendLimit(blockLimits, sh.id)
               : (blockLimits.weekday?.[sh.id] ?? 3);
             const shiftUsed = getBlockCount(sh.id, isWeekend);
             const atLimit = !picked && shiftUsed >= shiftLimit;
@@ -7106,8 +7112,25 @@ export function viewConstraintsModal() {
       )
     );
 
-    // Weekend limits — only the shift groups that run on weekend days
+    // Weekend limits — per shift group, or one total for the whole weekend.
     if (blockOptionsFor(true).length) {
+      const total = isWeekendTotal(localBlockLimits);
+      const modeBtn = (label, on, mode) =>
+        e(
+          "button",
+          {
+            type: "button",
+            onclick: () => {
+              if (mode === "total") {
+                localBlockLimits.weekend_mode = "total";
+                if (localBlockLimits.weekend_total == null) localBlockLimits.weekend_total = 2;
+              } else delete localBlockLimits.weekend_mode;
+              rebuildModal();
+            },
+            style: `flex:1;padding:6px 8px;border-radius:8px;font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;border:1px solid ${on ? "#A855F7" : "var(--c-line)"};background:${on ? "#A855F722" : "var(--c-surface)"};color:${on ? "#C084FC" : "var(--c-muted)"}`,
+          },
+          label
+        );
       limCard.appendChild(
         e(
           "div",
@@ -7116,27 +7139,58 @@ export function viewConstraintsModal() {
         )
       );
       limCard.appendChild(
-        e(
-          "div",
-          { style: "display:flex;gap:10px;margin-bottom:8px" },
-          blockOptionsFor(true).map((sh) =>
-            div("form-col", [
-              e("label", { style: "font-size:11px;font-weight:700;color:" + sh.color }, sh.label),
-              e("input", {
-                class: "fi",
-                type: "number",
-                min: 0,
-                max: 2,
-                value: localBlockLimits.weekend?.[sh.id] ?? 1,
-                style: "text-align:center",
-                oninput: (ev) => {
-                  if (!localBlockLimits.weekend) localBlockLimits.weekend = {};
-                  localBlockLimits.weekend[sh.id] = parseInt(ev.target.value) || 0;
-                },
-              }),
+        e("div", { style: "display:flex;gap:6px;margin-bottom:10px" }, [
+          modeBtn("לפי משמרת", !total, "shift"),
+          modeBtn("סה״כ לכל הסופ״ש", total, "total"),
+        ])
+      );
+      limCard.appendChild(
+        total
+          ? e("div", { style: "display:flex;gap:10px;margin-bottom:8px" }, [
+              div("form-col", [
+                e(
+                  "label",
+                  { style: "font-size:11px;font-weight:700;color:#A855F7" },
+                  "חסימות בסופ״ש (כל המשמרות)"
+                ),
+                e("input", {
+                  class: "fi",
+                  type: "number",
+                  min: 0,
+                  max: 6,
+                  value: localBlockLimits.weekend_total ?? 2,
+                  style: "text-align:center;max-width:120px",
+                  oninput: (ev) => {
+                    localBlockLimits.weekend_total = parseInt(ev.target.value) || 0;
+                  },
+                }),
+              ]),
             ])
-          )
-        )
+          : e(
+              "div",
+              { style: "display:flex;gap:10px;margin-bottom:8px" },
+              blockOptionsFor(true).map((sh) =>
+                div("form-col", [
+                  e(
+                    "label",
+                    { style: "font-size:11px;font-weight:700;color:" + sh.color },
+                    sh.label
+                  ),
+                  e("input", {
+                    class: "fi",
+                    type: "number",
+                    min: 0,
+                    max: 2,
+                    value: localBlockLimits.weekend?.[sh.id] ?? 1,
+                    style: "text-align:center",
+                    oninput: (ev) => {
+                      if (!localBlockLimits.weekend) localBlockLimits.weekend = {};
+                      localBlockLimits.weekend[sh.id] = parseInt(ev.target.value) || 0;
+                    },
+                  }),
+                ])
+              )
+            )
       );
     }
     limCard.appendChild(

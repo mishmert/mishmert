@@ -10,6 +10,13 @@
 
 /** @type {Record<string, [string, string]>} */
 export const DICT = {
+  "לפי משמרת": ["Per shift", "По сменам"],
+  "סה״כ לכל הסופ״ש": ["Total for the weekend", "Всего за выходные"],
+  "חסימות בסופ״ש (כל המשמרות)": [
+    "Weekend blocks (all shifts)",
+    "Блокировки в выходные (все смены)",
+  ],
+  "סה״כ סופ״ש": ["Weekend total", "Всего выходные"],
   "משמרות ושעות": ["Shifts & hours", "Смены и часы"],
   מ: ["From", "С"],
   בית: ["Home", "Главная"],
