@@ -171,6 +171,24 @@ function canMouseDrag() {
   return !("ontouchstart" in window);
 }
 
+// When the tabs don't fit the header (more tabs than room), hide their labels
+// and show icons only (label stays in the tooltip). The width at which that
+// happened is remembered so later renders don't flash the labels first.
+let _navCompactBelow = 0;
+function fitNav(nav) {
+  if (window.innerWidth <= _navCompactBelow) {
+    nav.classList.add("nav-compact");
+    return nav;
+  }
+  requestAnimationFrame(() => {
+    if (nav.isConnected && nav.scrollWidth > nav.clientWidth + 2) {
+      _navCompactBelow = window.innerWidth;
+      nav.classList.add("nav-compact");
+    }
+  });
+  return nav;
+}
+
 export function viewHeader() {
   const pendingVacs = S.vacations.filter((v) => v.status === "pending").length;
   const pendingSwaps = (S.swaps || []).filter(
@@ -226,45 +244,47 @@ export function viewHeader() {
         ].map((x, i) => (i === 0 ? x : x)),
         { style: "display:flex;align-items:center;gap:10px" }
       ),
-      div(
-        "nav",
-        filteredTabs.map((t) =>
-          e(
-            "button",
-            {
-              class: "nav-btn" + (isNavActive(empOnly, t.id) ? " active" : ""),
-              title: t.label, // tooltip when label is hidden on narrow desktops
-              onclick: () => {
-                haptic(8); // subtle click feedback on tap
-                if (t.id === "swaps_nav") {
-                  S.view = "empview";
-                  S.empViewTab = "swaps_emp";
-                  S.selectedCell = null;
-                  render();
-                } else if (t.id === "mymonth_nav") {
-                  S.view = "empview";
-                  S.empViewTab = "mymonth";
-                  S.selectedCell = null;
-                  render();
-                } else if (t.id === "empview") {
-                  S.view = "empview";
-                  S.empViewTab = "shifts";
-                  S.selectedCell = null;
-                  render();
-                } else {
-                  S.view = t.id;
-                  S.selectedCell = null;
-                  render();
-                }
+      fitNav(
+        div(
+          "nav",
+          filteredTabs.map((t) =>
+            e(
+              "button",
+              {
+                class: "nav-btn" + (isNavActive(empOnly, t.id) ? " active" : ""),
+                title: t.label, // tooltip when label is hidden on narrow desktops
+                onclick: () => {
+                  haptic(8); // subtle click feedback on tap
+                  if (t.id === "swaps_nav") {
+                    S.view = "empview";
+                    S.empViewTab = "swaps_emp";
+                    S.selectedCell = null;
+                    render();
+                  } else if (t.id === "mymonth_nav") {
+                    S.view = "empview";
+                    S.empViewTab = "mymonth";
+                    S.selectedCell = null;
+                    render();
+                  } else if (t.id === "empview") {
+                    S.view = "empview";
+                    S.empViewTab = "shifts";
+                    S.selectedCell = null;
+                    render();
+                  } else {
+                    S.view = t.id;
+                    S.selectedCell = null;
+                    render();
+                  }
+                },
               },
-            },
-            [
-              t.badge > 0
-                ? e("span", { class: "badge " + (t.badgeClass || "") }, String(t.badge))
-                : null,
-              e("span", { class: "nav-ic" }, ic(t.icon, 18)),
-              e("span", { class: "nav-label" }, t.label),
-            ]
+              [
+                t.badge > 0
+                  ? e("span", { class: "badge " + (t.badgeClass || "") }, String(t.badge))
+                  : null,
+                e("span", { class: "nav-ic" }, ic(t.icon, 18)),
+                e("span", { class: "nav-label" }, t.label),
+              ]
+            )
           )
         )
       ),

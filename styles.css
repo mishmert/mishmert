@@ -569,12 +569,20 @@ textarea:focus {
 .nav {
   display: flex;
   gap: 4px;
+  min-width: 0; /* let it shrink so overflow is detectable / scrollable */
   overflow-x: auto;
   scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
 }
 .nav::-webkit-scrollbar {
   display: none;
+}
+/* Too many tabs for the header → icons only (see fitNav in views-main.js). */
+.nav.nav-compact .nav-label {
+  display: none;
+}
+.nav.nav-compact .nav-btn {
+  padding: 9px 11px;
 }
 .nav-btn {
   padding: 8px 14px;
