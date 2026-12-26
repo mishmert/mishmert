@@ -1631,12 +1631,15 @@ export function viewSchedule() {
               );
               ev.dataTransfer.effectAllowed = "move";
               ev.dataTransfer.dropEffect = "move";
+              // The drag target can be a text node (no .style) — dim the chip itself.
+              const chip = ev.currentTarget;
               setTimeout(() => {
-                if (ev.target.style) ev.target.style.opacity = "0.3";
+                if (chip?.style) chip.style.opacity = "0.3";
               }, 0);
             };
             chipProps.ondragend = (ev) => {
-              ev.target.style.opacity = "";
+              const chip = ev.currentTarget || ev.target;
+              if (chip?.style) chip.style.opacity = "";
             };
           }
           // Parse note for tags and free text
