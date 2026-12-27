@@ -1,0 +1,349 @@
+{
+  "report": "mishmert-pt-report-2026-12-27.pdf",
+  "engagement": "#2026-W52",
+  "project_id": "zszlqoisokjgvplrcbic",
+  "generated_at": "2026-12-27T01:31:32Z",
+  "pdf_path": "/tmp/claude-0/-home-claude-mishmert/9fe6f075-ea19-5cb3-96f7-1a4ef2a0f06d/scratchpad/pt-reports/mishmert-pt-report-2026-12-27.pdf",
+  "summary": {
+    "total": 13,
+    "critical": 0,
+    "high": 0,
+    "medium": 0,
+    "low": 2,
+    "info": 11
+  },
+  "posture_grade": "A-",
+  "posture_delta_from_prior": "unchanged",
+  "live_dast_performed": false,
+  "live_dast_blocked_reason": "agent-proxy denied HTTPS CONNECT to mishmert.com and zszlqoisokjgvplrcbic.supabase.co (session network policy)",
+  "repo_head": "fe4370444746397bf3571a15422aa2268067ddae",
+  "verified_this_run": [
+    "27 public tables with RLS enabled, 26 with >=1 policy, platform_events deny-by-default (0 policies by design)",
+    "51 of 51 SECURITY DEFINER functions pin search_path=''",
+    "_internal_cron_headers / get_internal_cron_secret EXECUTE restricted to postgres role only",
+    "rapid-action Edge Function at v48 with hardened auth + composite rate-limit key + tenant check + URL allowlist",
+    "admin-reset-mfa (v4) and admin---reset---mfa (v6) in-source parity on hardened code path",
+    "3/3 admin accounts carry a verified MFA factor; all are past mfa_grace_until",
+    "0 self-swaps in swaps or swap_requests; 0 self-approved vacations in last 30d",
+    "gitleaks (120 historical + 1 current hit, all = publishable Supabase anon key, false positive)",
+    "trufflehog: 0 verified / 0 unverified secrets",
+    "No new dangerous DOM sinks (innerHTML, eval, string-setTimeout) introduced in the week's js/* diff"
+  ],
+  "not_re_verified_this_run": [
+    "Live TLS cipher suites / protocol enumeration (testssl blocked by sandbox egress policy)",
+    "Live DAST probes (ZAP, nuclei, nikto, wapiti blocked by sandbox egress policy)",
+    "External discovery of unlinked routes on the Supabase project",
+    "Response-header drift since 2026-12-26 live-headers capture"
+  ],
+  "findings": [
+    {
+      "id": "MSH-202652-001",
+      "title": "DMARC policy remains p=none (monitor-only)",
+      "severity": "INFO",
+      "cvss": {
+        "base": 0.0,
+        "vector": "none"
+      },
+      "cwe": "CWE-358",
+      "component": "DNS / email: _dmarc.mishmert.com",
+      "status": "open_new",
+      "description": "The _dmarc.mishmert.com TXT record is <code>v=DMARC1; p=none;</code>, which asks mailbox providers to report alignment failures but does not instruct them to reject or quarantine spoofed mail claiming to be from mishmert.com. SPF is published (<code>v=spf1 include:spf.privateemail.com ~all</code>) and Resend DKIM is in place (<code>resend._domainkey</code>). The infrastructure is ready for a stronger policy.",
+      "evidence": "<pre>dig +short TXT _dmarc.mishmert.com  (via 2026-12-26 live-headers evidence)\n  \"v=DMARC1; p=none;\"</pre>",
+      "impact": "An attacker who sends mail that fails SPF alignment (e.g. forged From: razbar9@mishmert.com from an untrusted relay) will still reach some recipients' inboxes. For a product whose sole external channel to employees is transactional email (invitations, shift changes, vacation approvals), this raises the credibility of a phishing message that impersonates a manager.",
+      "likelihood": "Low (requires targeted spoofing of this specific domain).",
+      "business_impact": "An employee tricked into clicking a spoofed invitation link would land on an attacker-controlled page. The real invite links are tokenised, so they would notice the mismatch \u2014 but credential capture via a cloned login page is still the realistic risk.",
+      "remediation": "After one to two weeks of monitoring DMARC aggregate reports (rua=) to confirm no legitimate sender is misaligned, step the policy up:\n<ol><li>Add an <code>rua=</code> reporting address to receive aggregate XML (e.g. <code>rua=mailto:dmarc-reports@mishmert.com</code>).</li><li>Shift to <code>p=quarantine; pct=25;</code>, then grow pct to 100 over a few weeks.</li><li>Finally move to <code>p=reject;</code>.</li></ol>",
+      "references": [
+        "RFC 7489 (DMARC)",
+        "https://dmarc.org/overview/",
+        "OWASP ASVS V7.5 (email authentication)"
+      ],
+      "fingerprint": "05748062d0b1a11f"
+    },
+    {
+      "id": "MSH-202652-002",
+      "title": "No CAA records for mishmert.com \u2014 any publicly-trusted CA may issue a certificate",
+      "severity": "INFO",
+      "cvss": {
+        "base": 0.0,
+        "vector": "none"
+      },
+      "cwe": "CWE-295",
+      "component": "DNS / PKI: mishmert.com",
+      "status": "open_new",
+      "description": "CAA (RFC 8659) lets a domain owner publish which CAs are authorised to issue certificates for it. The 2026-12-26 evidence capture shows the <code>## CAA</code> section empty, meaning any CA in the browser trust store could issue a certificate for mishmert.com and the issuance would be CAA-compliant by default.",
+      "evidence": "<pre>security/live-headers/2026-12-26.txt \u2014 \"## CAA\" section is empty\nCurrent cert: issuer CN=YE2, O=Let's Encrypt (notAfter Feb 22 2027)</pre>",
+      "impact": "In a compromise-of-a-single-CA scenario (misissued domain-validated cert), an attacker could obtain a valid certificate from any CA and present it from an intercepting proxy. CAA narrows that attack surface at the DNS layer. This is a defence-in-depth hardening item, not an active vulnerability.",
+      "likelihood": "Very low (requires a CA compromise or BGP hijack combined with ACME-level access).",
+      "business_impact": "Hardens the TLS supply chain for a service that holds auth tokens.",
+      "remediation": "Publish Cloudflare DNS CAA records that permit only the CAs in actual use. Given the current Let's Encrypt-issued cert and GitHub Pages serving:\n<pre>mishmert.com. 300 IN CAA 0 issue \"letsencrypt.org\"\nmishmert.com. 300 IN CAA 0 issue \"pki.goog\"              ; GH Pages fallback\nmishmert.com. 300 IN CAA 0 iodef \"mailto:razbar9@gmail.com\"</pre>",
+      "references": [
+        "RFC 8659 (CAA)",
+        "https://sslmate.com/caa/"
+      ],
+      "fingerprint": "58f6979fa319c890"
+    },
+    {
+      "id": "MSH-202652-003",
+      "title": "profiles_full view gates PII (phone, id_number) on is_admin() not is_admin_aal2()",
+      "severity": "INFO",
+      "cvss": {
+        "base": 2.7,
+        "vector": "AV:N/AC:L/PR:H/UI:N/S:U/C:L/I:N/A:N"
+      },
+      "cwe": "CWE-287",
+      "component": "DB view: public.profiles_full",
+      "status": "open_new",
+      "description": "The <code>profiles_full</code> view filters the two PII columns <code>id_number</code> and <code>phone</code> with the predicate <code>(is_admin() OR id = auth.uid())</code>. The sibling function <code>is_admin_aal2()</code> \u2014 which additionally requires the admin's session to be AAL2 (recent MFA) \u2014 already exists and is used by other paths (e.g. availability manager submission). The weaker gate means an admin whose password is phished and whose MFA grace has not yet expired could read every teammate's id number and phone without a second factor.",
+      "evidence": "<pre>SELECT definition FROM pg_views WHERE viewname='profiles_full';\n  \u2192 CASE WHEN ((SELECT is_admin()) OR (id = auth.uid())) THEN id_number ELSE NULL END\n    CASE WHEN ((SELECT is_admin()) OR (id = auth.uid())) THEN phone      ELSE NULL END</pre>",
+      "impact": "The admin role already has broad reach (approve vacations, publish schedules, reset MFA for employees), and MFA reset is already gated on AAL2 \u2014 PII read is the only remaining admin-grade action not gated on AAL2.",
+      "likelihood": "Low. mfa_grace_until is 0 for all 3 current admins (query this run), so in practice the AAL1 window never opens for the active admins.",
+      "business_impact": "Consistency of the AAL2 story; small PII exposure window on fresh password resets.",
+      "remediation": "Swap the gate in the view:\n<pre>CREATE OR REPLACE VIEW public.profiles_full AS\n  SELECT id, name, email, role, business_id, \u2026\n       , CASE WHEN ((SELECT is_admin_aal2()) OR (id = (SELECT auth.uid())))\n              THEN id_number ELSE NULL END AS id_number\n       , CASE WHEN ((SELECT is_admin_aal2()) OR (id = (SELECT auth.uid())))\n              THEN phone     ELSE NULL END AS phone\n    FROM profiles;</pre>Verify the admin profile-list screen still renders phone/id after the change (admins there should always be AAL2 at that point).",
+      "references": [
+        "OWASP ASVS V2.8 (sensitive operations re-auth)",
+        "https://supabase.com/docs/guides/auth/auth-mfa (AAL)"
+      ],
+      "fingerprint": "b21b23cb1c451eb6"
+    },
+    {
+      "id": "MSH-202652-004",
+      "title": "Five historical assignments overlap approved full-day vacations",
+      "severity": "INFO",
+      "cvss": {
+        "base": 0.0,
+        "vector": "none"
+      },
+      "cwe": "CWE-841",
+      "component": "DB tables: assignments, vacations",
+      "status": "open_new",
+      "description": "Live DB check finds 5 (assignment, vacation) pairs where the assignment date sits inside an approved vacation for the same employee that has no partial-day scoping (start_day_shifts and end_day_shifts both NULL). Four of the five are <code>night</code> shifts on the vacation's end date \u2014 consistent with the shift-start-time semantics where a late-evening night shift is counted as the next working day. One is a <code>morning</code> shift mid-way through a 2-month reserve-duty vacation (employee a2ce4ad3-..., 2026-11-27) which is likely a real data inconsistency from an early return from reserve or a manual override.",
+      "evidence": "<pre>SELECT count(*) FROM assignments a JOIN vacations v \u2026\n  \u2192 5 rows, oldest 2026-07-26, newest 2026-12-23\n  4\u00d7 night shift on vacation end date\n  1\u00d7 morning shift mid-vacation (reserve duty, Sep 27 \u2013 Dec 3)</pre>",
+      "impact": "Data-hygiene only; not an authorisation bypass. The scheduler's runtime rules already prevent new double-booking (RULES in constants.js); the overlap is legacy and does not drive any notification or payroll calculation that would misfire.",
+      "likelihood": "n/a \u2014 observed, not projected.",
+      "business_impact": "Zero in practice; a reporting clean-up only.",
+      "remediation": "Decide per row, by hand, with the owner:\n<ul><li>The 4 night-on-end-date rows: confirm the shift-time semantic and either (a) leave as is and document that a night shift anchored to date N logically works 'N \u2192 N+1', or (b) adjust vacation end dates to be exclusive.</li><li>The reserve-duty mid-overlap row: decide whether to shorten the vacation end date or drop the stray assignment.</li></ul>A one-off script that emits a CSV for review is enough; no schema change needed.",
+      "references": [
+        "CWE-841 \u2014 Improper Enforcement of Behavioral Workflow"
+      ],
+      "fingerprint": "b5230f74c2a01d60"
+    },
+    {
+      "id": "MSH-202651-001",
+      "title": "Transitive dev dependency `cross-spawn` <7.1.0 (Windows CLI command-injection)",
+      "severity": "LOW",
+      "cvss": {
+        "base": 3.6,
+        "vector": "AV:L/AC:L/PR:L/UI:N/S:U/C:L/I:L/A:N"
+      },
+      "cwe": "CWE-77",
+      "component": "package-lock.json: cross-spawn@7.0.x",
+      "status": "open_carryover_unverified",
+      "description": "<code>npm audit</code> flags cross-spawn with 3 Windows-specific advisories (GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f) rated critical in npm's severity schema. The package is pulled in transitively via Vite's build tooling and runs only during <code>npm run build</code> on the GitHub Actions ubuntu-latest runner. The runtime served to end users contains no Node code.",
+      "evidence": "<pre>$ npm audit --audit-level=low\ncross-spawn  7.0.0 - 7.1.0  Severity: critical\n  cross-spawn: Command injection on Windows when spawning batch files\n  cross-spawn: Argument injection on Windows via backslashes \u2026\n  cross-spawn: Command injection on Windows when the command is not \u2026\nfix available via `npm audit fix`</pre>",
+      "impact": "In the Mishmert context: none. Linux-only CI; the vulnerable code path is Windows batch-file spawning. For a dev who later clones the repo on Windows and runs the build, an attacker who can control part of a CLI argument could execute arbitrary code.",
+      "likelihood": "Very low \u2014 dev workstation, Windows only.",
+      "business_impact": "None in production.",
+      "remediation": "Non-urgent. Run <code>npm audit fix</code> at the next housekeeping sweep to pin cross-spawn >=7.1.0. The weekly-maintenance scheduled task already opens patch-level update PRs; this one is major (7.0.x \u2192 7.1.x) within semver so it needs a manual bump.",
+      "references": [
+        "https://github.com/advisories/GHSA-ghv9-86vm-4v8m",
+        "https://github.com/advisories/GHSA-m6qr-m48x-3xhh",
+        "https://github.com/advisories/GHSA-w3gc-668g-rf8f"
+      ],
+      "fingerprint": "845997a78123bcee"
+    },
+    {
+      "id": "MSH-202651-002",
+      "title": "Transitive dev dependency `minimatch` 11.0.6-11.0.9 proto-key cache bypass",
+      "severity": "LOW",
+      "cvss": {
+        "base": 3.1,
+        "vector": "AV:L/AC:H/PR:L/UI:N/S:U/C:L/I:L/A:N"
+      },
+      "cwe": "CWE-1321",
+      "component": "package-lock.json: minimatch@11.0.x",
+      "status": "open_carryover_unverified",
+      "description": "GHSA-3924-r96c-gp9w. Proto-key handling in minimatch's shared matcher cache lets a crafted glob poison a cache entry used by a later pattern match. Pulled in transitively by Vite and ESLint. Build-time only.",
+      "evidence": "<pre>$ npm audit --audit-level=low\nminimatch  11.0.6 - 11.0.9  Severity: low\n  minimatch: Proto Key Bypasses Cache-Key Weighting in minimatch's Shared Matcher Cache</pre>",
+      "impact": "Attacker-controlled glob strings would need to reach the build tooling, which does not happen in the Mishmert build (globs are hard-coded in vite.config.js).",
+      "likelihood": "Very low.",
+      "business_impact": "None in production.",
+      "remediation": "Covered by the same <code>npm audit fix</code> sweep as MSH-202651-001.",
+      "references": [
+        "https://github.com/advisories/GHSA-3924-r96c-gp9w"
+      ],
+      "fingerprint": "57bba570d0d38e66"
+    },
+    {
+      "id": "MSH-202651-003",
+      "title": "Tables `swaps` and `swap_requests` lack self-swap CHECK constraints",
+      "severity": "INFO",
+      "cvss": {
+        "base": 0.0,
+        "vector": "none"
+      },
+      "cwe": "CWE-693",
+      "component": "DB: public.swaps, public.swap_requests",
+      "status": "open_carryover",
+      "description": "Neither table carries a CHECK constraint that prevents giver_id = taker_id (swaps) or requester_id = target_employee_id (swap_requests). Business logic in js/actions.js enforces this client-side; policy and trigger layers do not.",
+      "evidence": "<pre>-- Live DB this run:\nSELECT count(*) FROM swaps WHERE giver_id = taker_id;        \u2192 0\nSELECT count(*) FROM swap_requests WHERE requester_id = target_employee_id \u2192 0</pre>Current data is clean; the constraint would be defence-in-depth.",
+      "impact": "An attacker who crafted a direct PostgREST INSERT bypassing the UI could create a self-swap row. RLS still restricts who can insert, so the blast radius is limited to self-fabricated no-op rows.",
+      "likelihood": "Low.",
+      "business_impact": "Audit-trail noise; no privilege or data impact.",
+      "remediation": "<pre>ALTER TABLE public.swaps        ADD CONSTRAINT no_self_swap   CHECK (giver_id    IS DISTINCT FROM taker_id);\nALTER TABLE public.swap_requests ADD CONSTRAINT no_self_target CHECK (requester_id IS DISTINCT FROM target_employee_id);</pre>",
+      "references": [
+        "CWE-693 \u2014 Protection Mechanism Failure"
+      ],
+      "fingerprint": "a74c020a3263827a"
+    },
+    {
+      "id": "MSH-202651-004",
+      "title": "Cloudflare transform-rule cosmetic: nested security-header tokens inside HSTS value",
+      "severity": "INFO",
+      "cvss": {
+        "base": 0.0,
+        "vector": "none"
+      },
+      "cwe": "CWE-16",
+      "component": "Cloudflare transform rule on mishmert.com",
+      "status": "open_carryover_unverified",
+      "description": "The 2026-12-26 evidence capture shows the <code>strict-transport-security</code> header carrying a concatenated block that includes CSP, X-Frame-Options, X-Content-Type-Options, Referrer-Policy and Permissions-Policy tokens inside the HSTS value. The individual headers are also delivered separately (correct form), so browsers honour them from the real headers; the HSTS value itself is still valid up to its first whitespace (max-age=63072000; includeSubDomains; preload), after which browsers drop the trailing junk.",
+      "evidence": "<pre>strict-transport-security: Strict-Transport-Security: max-age=63072000; includeSubDomains; preload\n  Content-Security-Policy: default-src 'self'; script-src \u2026\n  X-Frame-Options: DENY X-Content-Type-Options: nosniff \u2026</pre>",
+      "impact": "Cosmetic \u2014 may spook scanners that parse HSTS strictly. HSTS enforcement and all other headers behave correctly.",
+      "likelihood": "n/a \u2014 delivery issue, not exploitable.",
+      "business_impact": "Lowers scanner signal-to-noise; wastes audit time.",
+      "remediation": "In Cloudflare dashboard \u2192 Rules \u2192 Transform rules \u2192 edit the response-header rule and fix each 'Set static header' so it sets ONE header, not one that contains the whole policy block. Validate with <code>curl -sI https://mishmert.com | grep -i strict</code>.",
+      "references": [
+        "RFC 6797 \u00a76.1 (HSTS header grammar)"
+      ],
+      "fingerprint": "0f1755428d5845ac"
+    },
+    {
+      "id": "MSH-202651-005",
+      "title": "Service worker caches all GETs via network-first without hash or integrity",
+      "severity": "INFO",
+      "cvss": {
+        "base": 0.0,
+        "vector": "none"
+      },
+      "cwe": "CWE-345",
+      "component": "sw.js (service worker)",
+      "status": "open_carryover",
+      "description": "sw.js (nuclear-reset v23) wipes caches on install and then caches all GETs network-first with no SRI check or content-hash gate. First-party assets are served from the same GitHub Pages origin as the page, so an SW cache can only poison content that the origin itself served; cross-origin CDN assets (cdnjs, jsdelivr) are integrity-checked at the main-document <code>&lt;script&gt;</code> tag via SRI, so they can arrive at the SW only if they match the hash.",
+      "evidence": "Code review of sw.js; the SRI attributes on script tags are intact.",
+      "impact": "In a same-origin cache-poisoning scenario (an attacker who already owns the GitHub Pages deploy), the SW extends the blast radius by serving the poisoned asset offline too. Not a new access path.",
+      "likelihood": "Very low; requires compromise of the GitHub Pages deploy or the custom domain's TLS cert.",
+      "business_impact": "Hardening item.",
+      "remediation": "Two options: (1) move to a precache list of exact hashed Vite bundles generated at build time; (2) add an in-SW hash check against a bundled manifest.json. The current nuclear-reset-every-install design already limits lifetime; keep as-is for now.",
+      "references": [
+        "https://developer.mozilla.org/en-US/docs/Web/API/Service_Worker_API/Using_Service_Workers",
+        "OWASP CSWSH / SW cache poisoning literature"
+      ],
+      "fingerprint": "37c4d16f7064816a"
+    },
+    {
+      "id": "MSH-202651-006",
+      "title": "7 tables carry dual permissive RLS policies for the same role+action (open_by_design)",
+      "severity": "INFO",
+      "cvss": {
+        "base": 0.0,
+        "vector": "none"
+      },
+      "cwe": "CWE-693",
+      "component": "RLS policies on 7 public tables (see evidence)",
+      "status": "open_by_design",
+      "description": "Supabase advisor's performance lint flags 7 tables where two permissive policies cover the same (role, action) pair. Each policy serves a distinct intent \u2014 e.g. on availability_submissions, <code>avail_insert</code> lets an employee insert their own row and <code>avail_insert_manager</code> lets a manager insert on behalf of an employee of the same business. The dual-policy design is intentional per prior PT discussion with the owner.",
+      "evidence": "<pre>Supabase performance advisor, lint 0006:\n  availability_submissions   [INSERT,UPDATE] \u2192 {avail_insert,avail_insert_manager} / {avail_update,avail_update_manager}\n  employee_stations          [SELECT]        \u2192 {emp_stations_select,emp_stations_write_mgr}\n  shift_type_day_overrides   [SELECT]        \u2192 {std_overrides_select,std_overrides_write_mgr}\n  shift_types                [SELECT]        \u2192 {shift_types_select,shift_types_write_mgr}\n  station_managers           [SELECT]        \u2192 {station_mgrs_select,station_mgrs_write_mgr}\n  stations                   [SELECT]        \u2192 {stations_select_mgr,stations_write_mgr}</pre>",
+      "impact": "Performance (each policy runs per row) rather than security.",
+      "likelihood": "n/a.",
+      "business_impact": "None at current scale (~10 users, ~700 assignments).",
+      "remediation": "Optional. If/when the platform grows past the current single-business scale, consider merging each pair into one policy with an OR predicate.",
+      "references": [
+        "https://supabase.com/docs/guides/database/database-linter?lint=0006_multiple_permissive_policies"
+      ],
+      "fingerprint": "325f9609f9cbb74a"
+    },
+    {
+      "id": "MSH-202651-007",
+      "title": "Historical self-approved vacation requests by the business owner (5 rows, oldest 2026-07, newest 2026-10)",
+      "severity": "INFO",
+      "cvss": {
+        "base": 0.0,
+        "vector": "none"
+      },
+      "cwe": "CWE-284",
+      "component": "DB table: public.vacations",
+      "status": "open_by_design",
+      "description": "5 vacations exist with approved_by = employee_id, all for the business owner (razbar9@gmail.com). No recurrence in the last 30 days (0 rows). This is open_by_design \u2014 the owner is the only approver in a single-admin business.",
+      "evidence": "<pre>SELECT count(*) FROM vacations WHERE approved_by = employee_id;                  \u2192 5\nSELECT count(*) FROM vacations WHERE approved_by = employee_id AND created_at > now()-interval '30 days'; \u2192 0</pre>",
+      "impact": "An employee who gains the admin role could whitelist themselves for any vacation. The guard against that lives in the role-management layer, not in vacation approval.",
+      "likelihood": "Low \u2014 the business-owner lock (prevent_owner_hijack, protect_business_owner) prevents an employee from promoting themselves without the owner's action.",
+      "business_impact": "None at current scale.",
+      "remediation": "When a second admin or manager with vacation-approval permission exists, add a trigger: <code>CHECK (approved_by IS DISTINCT FROM employee_id)</code> on update, OR guard at the app level. Hold until then; a stricter check now would lock out the single-admin case.",
+      "references": [
+        "CWE-284 \u2014 Improper Access Control"
+      ],
+      "fingerprint": "aabf54edff1907f3"
+    },
+    {
+      "id": "MSH-202651-008",
+      "title": "22 authenticated-callable SECURITY DEFINER RPCs and 2 anon-callable (invite token validators)",
+      "severity": "INFO",
+      "cvss": {
+        "base": 0.0,
+        "vector": "none"
+      },
+      "cwe": "CWE-269",
+      "component": "RPC: public.*",
+      "status": "open_by_design",
+      "description": "Supabase advisor's 0028/0029 lints report every SECURITY DEFINER function that is EXECUTE-granted to anon or authenticated. For this project every one is intentional: the validator pair (validate_invitation_token, validate_business_invite_token) must be anon-callable because signed-out invitees click the invite link; the authenticated 22 are the RLS helpers (is_admin, has_perm, business_billing_ok, etc.), the platform-admin surface (super-admin only in-function), the invitation consumption pair, and preview-publish helpers.",
+      "evidence": "<pre>Confirmed this run:\n  - ALL 51 public SECURITY DEFINER functions have search_path=\"\" (search-path pinning holds)\n  - anon can EXECUTE only: validate_assignment_in_schedule_week, validate_business_invite_token, validate_invitation_token\n  - _internal_cron_headers() is EXECUTE-only for role postgres \u2014 not even service_role has it</pre>",
+      "impact": "No new attack surface relative to design.",
+      "likelihood": "n/a.",
+      "business_impact": "None.",
+      "remediation": "No change required. Keep as a tracked baseline so regressions show as diffs.",
+      "references": [
+        "https://supabase.com/docs/guides/database/database-linter?lint=0028_anon_security_definer_function_executable",
+        "https://supabase.com/docs/guides/database/database-linter?lint=0029_authenticated_security_definer_function_executable"
+      ],
+      "fingerprint": "b08f2184045fa8e5"
+    },
+    {
+      "id": "MSH-202651-009",
+      "title": "Live DAST (ZAP / Nuclei / Nikto / testssl / Wapiti) not performed this run \u2014 egress policy blocks mishmert.com and Supabase from the agent sandbox",
+      "severity": "INFO",
+      "cvss": {
+        "base": 0.0,
+        "vector": "none"
+      },
+      "cwe": "CWE-693",
+      "component": "Agent sandbox network policy",
+      "status": "environmental_persist",
+      "description": "The audit sandbox proxy (agent-proxy at 127.0.0.1:38061) refused HTTPS CONNECT to both <code>mishmert.com</code> and <code>zszlqoisokjgvplrcbic.supabase.co</code> with HTTP 403 (\"this session's network settings don't allow this host\"). Every network-dependent tool therefore returned no data this run: testssl.sh, nuclei (no templates are fetched either), nikto, wapiti. Tools that work entirely locally (gitleaks, trufflehog, npm audit, Supabase MCP, source-code review) ran normally.",
+      "evidence": "<pre>$ curl -sSI https://mishmert.com/\ncurl: (56) CONNECT tunnel failed, response 403\n[agent-proxy] mishmert.com:443 \u2014 connect_rejected, HTTP 403 (this session's network settings don't allow this host)</pre>Partial live evidence captured outside this sandbox by the <code>.github/workflows/live-headers.yml</code> workflow is read in instead (security/live-headers/2026-12-26.txt). That stream covers HTTP headers, TLS cert, SPF/DKIM/DMARC and CAA.",
+      "impact": "Scope limitation \u2014 any issue that would only surface from an outside-in probe (new unlinked route on the Supabase project, TLS cipher regression, response-header drift between live-headers runs, a new nuclei CVE template match) will not be detected until the live-headers evidence file next refreshes (weekly) or until the policy is widened.",
+      "likelihood": "n/a.",
+      "business_impact": "Residual risk sits inside the gap between live-headers captures.",
+      "remediation": "Two options: (1) allow <code>mishmert.com</code> and <code>zszlqoisokjgvplrcbic.supabase.co</code> in the agent sandbox's domain allowlist (owner \u2192 claude.ai Settings \u2192 Capabilities); (2) extend the live-headers GitHub Action to also run baseline testssl, zap-baseline and nuclei, and commit their JSONs under <code>security/dast-evidence/&lt;date&gt;/</code> for this scanner to ingest the same way it already ingests live-headers.",
+      "references": [
+        "/root/.ccr/README.md \u2014 \"403 / 407 from the proxy\" section",
+        "security/pt-reports/2026-12-20/REPORT.md (prior observation)"
+      ],
+      "fingerprint": "910fb05b4807fd1f"
+    }
+  ],
+  "resolved_since_last_week": [],
+  "new_since_last_week": [
+    "MSH-202652-001",
+    "MSH-202652-002",
+    "MSH-202652-003",
+    "MSH-202652-004"
+  ],
+  "reclassified_since_last_week": [],
+  "out_of_scope_per_owner": [
+    {
+      "advisor": "auth_leaked_password_protection",
+      "rationale": "Supabase Pro tier not purchased; owner directive."
+    }
+  ]
+}
