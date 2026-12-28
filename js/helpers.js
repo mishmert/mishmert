@@ -133,3 +133,29 @@ export function weekendLimit(bl, shiftId) {
   return isWeekendTotal(bl) ? (bl.weekend_total ?? 2) : (bl?.weekend?.[shiftId] ?? 1);
 }
 export const WEEKEND_TOTAL_ROW = { id: "__total", label: "סה״כ סופ״ש", color: "#A855F7" };
+
+// availability_submissions.slots must be [{day, date, shift, reason}]. Older
+// server-applied default blocks were stored as {"1|night": true, ...}; read
+// either shape so a bad row can never crash a screen.
+export function normalizeSlots(sub) {
+  const sl = sub?.slots;
+  if (Array.isArray(sl) || !sub) return sub;
+  if (!sl || typeof sl !== "object") return { ...sub, slots: [] };
+  const base = new Date(sub.week_start + "T00:00:00");
+  const slots = Object.keys(sl)
+    .filter((k) => sl[k])
+    .map((k) => {
+      const [d, shift] = k.split("|");
+      const day = Number(d);
+      const dt = new Date(base);
+      dt.setDate(base.getDate() + day);
+      const date =
+        dt.getFullYear() +
+        "-" +
+        String(dt.getMonth() + 1).padStart(2, "0") +
+        "-" +
+        String(dt.getDate()).padStart(2, "0");
+      return { day, date, shift, reason: "" };
+    });
+  return { ...sub, slots };
+}

@@ -259,7 +259,9 @@ export function restoreOfflineCache() {
     S.schedule = snap.schedule || {};
     S.vacations = snap.vacations || [];
     S.swaps = snap.swaps || [];
-    S.availSubmissions = snap.availSubmissions || [];
+    S.availSubmissions = (snap.availSubmissions || []).map((x) =>
+      Array.isArray(x?.slots) ? x : { ...x, slots: [] }
+    );
     S.publishedWeeks = new Set(snap.publishedWeeks || []);
     S.customHours = snap.customHours || {};
     S.assignRoles = snap.assignRoles || {};

@@ -45,6 +45,7 @@ import { applyDeepLink } from "./router.js";
 import { loadShiftConfig, restoreShiftConfigFromCache } from "./shift-config.js";
 import { preloadAuthenticatedViews } from "./view-registry.js";
 import { isManager } from "./roles.js";
+import { normalizeSlots } from "./helpers.js";
 import { _deepLinkUrl } from "./email.js";
 export async function loadAll(user) {
   S.user = user;
@@ -541,7 +542,7 @@ export async function loadAvailSubmissions() {
     .select("*")
     .eq("business_id", S.profile.business_id)
     .order("created_at", { ascending: false });
-  S.availSubmissions = data || [];
+  S.availSubmissions = (data || []).map(normalizeSlots);
 }
 
 export async function loadSwapRequests() {

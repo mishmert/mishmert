@@ -10,6 +10,7 @@
 import { S } from "./state.js";
 import { sb } from "./sb.js";
 import { e, div, pageHero, getWeekDates } from "./utils.js";
+import { normalizeSlots } from "./helpers.js";
 import { render } from "./main.js";
 import { getBlockingVacation } from "./actions.js";
 import { weekendDays, idsForDow, groupOf, blockOptionsForDow } from "./shift-config.js";
@@ -102,7 +103,7 @@ async function loadData(targetStart, lookback) {
   }
   const we = weekendDays();
   assigns = assigns.filter((a) => we.includes(new Date(a.date + "T00:00:00").getDay()));
-  return { assigns, subs: subs || [], fromStart };
+  return { assigns, subs: (subs || []).map(normalizeSlots), fromStart };
 }
 
 function compute(data, targetStart, lookback) {
