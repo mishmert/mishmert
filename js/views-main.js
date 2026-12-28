@@ -3057,6 +3057,16 @@ export function viewEmployees() {
                 "👔 ניהול בלבד"
               )
             : null,
+          emp.employment_end_date
+            ? e(
+                "span",
+                {
+                  style:
+                    "display:inline-block;background:#EF444422;color:var(--t-red);border:1px solid #EF444444;border-radius:5px;padding:1px 6px;font-size:9px;font-weight:700;margin-right:6px",
+                },
+                "🚪 עוזב " + emp.employment_end_date.split("-").reverse().slice(0, 2).join("/")
+              )
+            : null,
         ]),
         e("td", {}, [
           btn(
@@ -6688,6 +6698,7 @@ export function viewConstraintsModal() {
   let localRoles = Array.isArray(emp.job_role_ids) ? [...emp.job_role_ids] : [];
   let localExcludeFrom = emp.exclude_from || null;
   let localExcludeTo = emp.exclude_to || null;
+  let localEndDate = emp.employment_end_date || null;
   let localExcludeReason = emp.exclude_reason || "";
   let localMaxBlocks = emp.max_blocks_per_week ?? 99;
   let localBlockLimits = JSON.parse(
@@ -7088,6 +7099,57 @@ export function viewConstraintsModal() {
     );
     modal.appendChild(exCard);
 
+    // ── End of employment ──
+    const endSummary = e("div", {
+      style:
+        "margin-top:8px;font-size:12px;color:var(--t-red);font-weight:700;" +
+        (localEndDate ? "" : "display:none"),
+    });
+    const refreshEnd = () => {
+      endSummary.textContent = localEndDate
+        ? "🚪 יום אחרון: " +
+          fmtDate(localEndDate) +
+          " — מאותו יום לא ישובץ, והמשתמש יימחק אוטומטית באותו יום"
+        : "";
+      endSummary.style.display = localEndDate ? "" : "none";
+    };
+    refreshEnd();
+    modal.appendChild(
+      div(
+        "card",
+        [
+          e("div", { class: "form-label", style: "margin-bottom:6px" }, "🚪 סיום העסקה"),
+          e(
+            "div",
+            { style: "font-size:11px;color:var(--c-line2);margin-bottom:10px" },
+            "היום שבו העובד עוזב. מהיום הזה הוא לא ישובץ, ובאותו יום המשתמש שלו יימחק והגישה תיסגר. ההיסטוריה נשמרת."
+          ),
+          e("div", { style: "display:flex;gap:8px;align-items:center" }, [
+            e("input", {
+              class: "fi",
+              type: "date",
+              min: _todayIso,
+              max: _dateMax,
+              value: localEndDate || "",
+              style: "max-width:200px",
+              oninput: (ev) => {
+                localEndDate = ev.target.value || null;
+                refreshEnd();
+              },
+            }),
+            localEndDate
+              ? btn("btn-sm btn-sm-gray", "בטל", () => {
+                  localEndDate = null;
+                  rebuildModal();
+                })
+              : null,
+          ]),
+          endSummary,
+        ],
+        { style: "margin-bottom:12px" }
+      )
+    );
+
     // Per shift limits removed - handled by block_limits
 
     // ── Block limits per day group ──
@@ -7238,6 +7300,7 @@ export function viewConstraintsModal() {
               excludeFrom: localExcludeFrom,
               excludeTo: localExcludeTo,
               excludeReason: localExcludeReason,
+              employmentEndDate: localEndDate,
               fixedShifts: localFixedShifts,
               ...(stationsEnabled()
                 ? { stationIds: localStations && localStations.length ? localStations : null }

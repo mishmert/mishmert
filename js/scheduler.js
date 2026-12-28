@@ -28,7 +28,7 @@ import { friendlyError, getWeekDates, toast, uiAlert } from "./utils.js";
 import { captureError } from "./sentry.js";
 import { sb } from "./sb.js";
 import { schedulableEmployees } from "./helpers.js";
-import { DAYS, SHIFTS, getShiftsForDate, runRules } from "./constants.js";
+import { DAYS, SHIFTS, excludedOn, getShiftsForDate, runRules } from "./constants.js";
 import {
   groupOf,
   idsForDow,
@@ -229,6 +229,8 @@ export async function runSmartSchedule() {
     })();
     const availableEmps =
       schedulableEmployees().filter((emp) => {
+        if (emp.employment_end_date && emp.employment_end_date <= getWeekDates(S.weekOffset)[0])
+          return false;
         if (emp.exclude_from && emp.exclude_to) {
           const start = emp.exclude_from,
             end = emp.exclude_to;
@@ -358,13 +360,7 @@ export async function runSmartSchedule() {
         );
         if (hasOtherShiftToday) return;
         // Exclusions
-        if (
-          emp.exclude_from &&
-          emp.exclude_to &&
-          dateStr >= emp.exclude_from &&
-          dateStr <= emp.exclude_to
-        )
-          return;
+        if (excludedOn(emp, dateStr)) return;
         const onVac2 =
           typeof getBlockingVacation === "function"
             ? !!getBlockingVacation(emp.id, dateStr, fixedShiftForToday)
@@ -772,8 +768,7 @@ export async function runSmartSchedule() {
             if (hasFixedToday) continue;
           }
           // Check exclusion
-          if (emp.exclude_from && emp.exclude_to && ds >= emp.exclude_from && ds <= emp.exclude_to)
-            continue;
+          if (excludedOn(emp, ds)) continue;
           // Check vacation
           const onVac =
             typeof getBlockingVacation === "function"
@@ -973,20 +968,8 @@ export async function runSmartSchedule() {
                       if (!empAActive.includes(dayB)) continue;
                       if (!empBActive.includes(dayA)) continue;
                       // Exclusions (temporary suspension / medical leave)
-                      if (
-                        empAObj.exclude_from &&
-                        empAObj.exclude_to &&
-                        dateStr2 >= empAObj.exclude_from &&
-                        dateStr2 <= empAObj.exclude_to
-                      )
-                        continue;
-                      if (
-                        empBObj.exclude_from &&
-                        empBObj.exclude_to &&
-                        dateStr >= empBObj.exclude_from &&
-                        dateStr <= empBObj.exclude_to
-                      )
-                        continue;
+                      if (excludedOn(empAObj, dateStr2)) continue;
+                      if (excludedOn(empBObj, dateStr)) continue;
                       // Job roles: only swap people who can sit in the same roles.
                       if (roleCountsFor(shiftId) || roleCountsFor(shiftId2)) {
                         const ra = [...empRoleIds(empAObj)].sort().join(",");

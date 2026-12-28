@@ -1002,6 +1002,8 @@ export async function saveConstraints(empId, data) {
     exclude_reason: data.excludeReason || null,
     fixed_shifts: data.fixedShifts || null,
   };
+  if (data.employmentEndDate !== undefined)
+    updateData.employment_end_date = data.employmentEndDate || null;
   // Stations (businesses with stations only): null = all stations.
   if (data.stationIds !== undefined) updateData.station_ids = data.stationIds;
   if (data.jobRoleIds !== undefined) updateData.job_role_ids = data.jobRoleIds;

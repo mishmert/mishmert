@@ -107,6 +107,9 @@ export const RULES = {
     enabled: true,
     check: (ctx) => {
       const e = ctx.emp;
+      if (e.employment_end_date && ctx.dateStr >= e.employment_end_date) {
+        return { blocked: true, reason: "סיום העסקה" };
+      }
       if (
         e.exclude_from &&
         e.exclude_to &&
@@ -543,3 +546,16 @@ export const EMP_COLORS = [
   "#6366F1",
 ];
 export const ec = (idx) => EMP_COLORS[idx % EMP_COLORS.length];
+
+// Not schedulable on this date: temporary exclusion range, or on/after the last
+// day of employment (profiles.employment_end_date — the day they leave).
+export function excludedOn(emp, dateStr) {
+  if (!emp) return false;
+  if (emp.employment_end_date && dateStr >= emp.employment_end_date) return true;
+  return !!(
+    emp.exclude_from &&
+    emp.exclude_to &&
+    dateStr >= emp.exclude_from &&
+    dateStr <= emp.exclude_to
+  );
+}

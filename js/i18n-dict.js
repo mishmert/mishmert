@@ -10,6 +10,13 @@
 
 /** @type {Record<string, [string, string]>} */
 export const DICT = {
+  "🚪 סיום העסקה": ["🚪 End of employment", "🚪 Окончание работы"],
+  "היום שבו העובד עוזב. מהיום הזה הוא לא ישובץ, ובאותו יום המשתמש שלו יימחק והגישה תיסגר. ההיסטוריה נשמרת.":
+    [
+      "The employee's last day. From this date they won't be scheduled, and their user is removed on that day. History is kept.",
+      "Последний день сотрудника. С этой даты он не попадает в расписание, а его пользователь удаляется в этот день. История сохраняется.",
+    ],
+  "סיום העסקה": ["End of employment", "Окончание работы"],
   "לפי משמרת": ["Per shift", "По сменам"],
   "סה״כ לכל הסופ״ש": ["Total for the weekend", "Всего за выходные"],
   "חסימות בסופ״ש (כל המשמרות)": [
