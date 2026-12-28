@@ -251,6 +251,7 @@ RLS פעיל על כל טבלה. policies במיגרציות של Supabase.
 - `protect_business_owner` — טריגר שחוסם פעולות של לא-בעלים על שורת הבעלים.
 - `prevent_self_mfa_grace_extension` — טריגר על `profiles` שנוסף 2026-11-25 (MSH-202646-001). חוסם PATCH עצמי של `mfa_grace_until`. איפוסי admin עוקפים דרך `SET LOCAL app.bypass_grace_check='true'` בתוך ה-SECURITY DEFINER.
 - **סיום העסקה**: `profiles.employment_end_date` (היום שהעובד עוזב; עורך בחלון ההגבלות). מהתאריך הזה `RULES.exclusion` / `excludedOn()` ב-constants חוסמים שיבוץ, ו-`apply_employment_end_dates()` (pg_cron `apply-employment-end-dates`, כל שעה, תאריך ישראל) מסמן `is_deleted=true` — לא בעלים, בלי DELETE. עובד לא יכול לשנות לעצמו (טריגר self-escalation).
+- **תפקיד צפייה בלבד** (`role = 'viewer'`): רואה סידורים בלבד (בית / סידור / החודש שלי / הגדרות), לא משובץ (`schedulableEmployees`), בלי חסימות/היעדרויות/חילופים. בקליינט `isViewer()` / `isEmployeeRole()` ב-roles.js + guard ב-render; בשרת `block_viewer_writes()` (טריגר `trg_block_viewer_writes`) על availability_submissions / vacations / swap_requests / swaps / shift_join_requests.
 - `archive_profile_cascade` — טריגר: מעתיק שורות תלויות ל-`deleted_records_archive` לפני FK cascade.
 
 ---

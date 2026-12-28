@@ -36,7 +36,10 @@ export function applyDeepLink() {
   }
   if (!goto) return;
 
-  const isMgr = typeof isManager === "function" ? isManager() : S.profile?.role !== "employee";
+  const isMgr =
+    typeof isManager === "function"
+      ? isManager()
+      : !["employee", "viewer"].includes(S.profile?.role);
 
   // Map the goto target to the right view/tab for this role
   switch (goto) {

@@ -195,7 +195,7 @@ export function viewHeader() {
     (s) => s.status === "pending_manager" || s.status === "pending_peer"
   ).length;
 
-  const empOnly = S.profile?.role === "employee";
+  const empOnly = ["employee", "viewer"].includes(S.profile?.role);
   const tabs = empOnly
     ? [
         { id: "empview", icon: "🏠", label: "בית" },
@@ -205,7 +205,13 @@ export function viewHeader() {
         { id: "vacations", icon: "🌴", label: "היעדרויות" },
         { id: "swaps", icon: "🔄", label: "חילופים" },
         { id: "emp_settings", icon: "⚙️", label: "הגדרות" },
-      ]
+      ].filter(
+        (t) =>
+          !(
+            S.profile?.role === "viewer" &&
+            ["blocks", "vacations", "swaps", "swaps_nav"].includes(t.id)
+          )
+      )
     : [
         { id: "home", icon: "🏠", label: "בית" },
         { id: "schedule", icon: "📅", label: "סידור" },
@@ -2969,6 +2975,11 @@ export function viewEmployees() {
             ),
             e(
               "option",
+              { value: "viewer", selected: S.newEmp.role === "viewer" ? "selected" : null },
+              "צפייה בלבד"
+            ),
+            e(
+              "option",
               { value: "admin", selected: S.newEmp.role === "admin" ? "selected" : null },
               "מנהל"
             ),
@@ -3046,7 +3057,15 @@ export function viewEmployees() {
         e("td", { style: "color:var(--c-text2)" }, emp.email || "—"),
         e("td", { style: "color:var(--c-muted)" }, emp.id_number || "—"),
         e("td", {}, [
-          e("span", {}, emp.role === "admin" || emp.role === "manager" ? "מנהל" : "עובד"),
+          e(
+            "span",
+            {},
+            emp.role === "admin" || emp.role === "manager"
+              ? "מנהל"
+              : emp.role === "viewer"
+                ? "צפייה בלבד"
+                : "עובד"
+          ),
           emp.schedule_excluded
             ? e(
                 "span",
@@ -3106,6 +3125,11 @@ export function viewEmployees() {
                     "option",
                     { value: "employee", selected: emp.role === "employee" ? "selected" : null },
                     "עובד"
+                  ),
+                  e(
+                    "option",
+                    { value: "viewer", selected: emp.role === "viewer" ? "selected" : null },
+                    "צפייה בלבד"
                   ),
                   e(
                     "option",
@@ -5352,7 +5376,7 @@ export const SA_FEATURE_LABELS = {
 // ── EMPLOYEE VIEW ──
 export function viewEmpView() {
   const wrap = e("div", { style: "width:100%" });
-  const selfOnly = S.profile?.role === "employee" || S.testAsEmployee;
+  const selfOnly = ["employee", "viewer"].includes(S.profile?.role) || S.testAsEmployee;
 
   // If employee, force self view
   if (selfOnly && !S.empViewId) S.empViewId = S.user.id;
@@ -5532,7 +5556,7 @@ export function viewEmpView() {
         const hasSubmitted = (S.availSubmissions || []).some(
           (a) => a.employee_id === emp.id && a.week_start === targetSunStr
         );
-        if (!hasSubmitted) {
+        if (!hasSubmitted && S.profile?.role !== "viewer") {
           const hrsLeft = Math.floor(hoursToDeadline);
           const minsLeft = Math.floor((hoursToDeadline - hrsLeft) * 60);
           const urgency = hoursToDeadline < 3;
@@ -5597,7 +5621,7 @@ export function viewEmpView() {
   // Real employees already navigate with the header (desktop) and the bottom
   // bar (mobile); this inner tab row was a duplicate second bar. Keep it only
   // for a manager previewing as an employee, where the header shows manager tabs.
-  if (S.profile?.role !== "employee")
+  if (!["employee", "viewer"].includes(S.profile?.role))
     wrap.appendChild(
       e(
         "div",
@@ -5630,7 +5654,7 @@ export function viewEmpView() {
       S.publishedWeeks.has(weekStartRO) ||
       S.publishedInitial?.has(weekStartRO) ||
       S.schedPublishType?.[weekStartRO];
-    const isRealEmployee = S.profile?.role === "employee" || S.testAsEmployee;
+    const isRealEmployee = ["employee", "viewer"].includes(S.profile?.role) || S.testAsEmployee;
 
     if (
       isRealEmployee &&
@@ -7552,6 +7576,14 @@ export function viewInviteModal() {
                     selected: S.newInvitation.role === "employee" ? "selected" : null,
                   },
                   "👤 עובד"
+                ),
+                e(
+                  "option",
+                  {
+                    value: "viewer",
+                    selected: S.newInvitation.role === "viewer" ? "selected" : null,
+                  },
+                  "👁️ צפייה בלבד"
                 ),
                 e(
                   "option",

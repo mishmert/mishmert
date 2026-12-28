@@ -59,7 +59,9 @@ function weekendSlots(weekStart) {
 }
 
 function eligibleEmployees() {
-  return (S.employees || []).filter((emp) => !emp.is_deleted && !emp.schedule_excluded);
+  return (S.employees || []).filter(
+    (emp) => !emp.is_deleted && !emp.schedule_excluded && emp.role !== "viewer"
+  );
 }
 
 // Can this employee ever work this slot (days / allowed shifts)?

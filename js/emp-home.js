@@ -397,7 +397,7 @@ function quickActions() {
     { icon: "🔄", lbl: "חילוף משמרת", sub: "בקשה מעמית", tab: "swaps_emp", c: "#06B6D4" },
     { icon: "🌴", lbl: "בקשת היעדרות", sub: "חופש / מילואים", tab: "vacation", c: "#10B981" },
     { icon: "📆", lbl: "החודש שלי", sub: "שעות וסיכום", tab: "mymonth", c: "#8B5CF6" },
-  ];
+  ].filter((it) => S.profile?.role !== "viewer" || it.tab === "mymonth");
   return div(
     "quick-grid eh-quick",
     items.map((it) =>
@@ -501,7 +501,7 @@ export function renderEmpHome(wrap, emp) {
 
   const wd = getWeekDates(S.weekOffset);
   const weekStart = wd[0];
-  const isRealEmp = S.profile?.role === "employee" || S.testAsEmployee;
+  const isRealEmp = ["employee", "viewer"].includes(S.profile?.role) || S.testAsEmployee;
   const published =
     !isRealEmp ||
     S.publishedWeeks.has(weekStart) ||

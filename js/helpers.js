@@ -33,7 +33,7 @@ export function empIdx(id) {
 // Employees who should actually appear in the schedule / shift lists.
 // Managers flagged schedule_excluded only do management work and are hidden from scheduling.
 export function schedulableEmployees() {
-  return S.employees.filter((e) => !e.schedule_excluded);
+  return S.employees.filter((e) => !e.schedule_excluded && e.role !== "viewer");
 }
 
 // Per-business feature toggles, controlled by the platform super admin.

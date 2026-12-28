@@ -106,7 +106,7 @@ export async function loadAll(user) {
     if (restoreOfflineCache() && S.profile) {
       restoreShiftConfigFromCache(S.business);
       S._online = false;
-      S.view = S.profile.role === "employee" ? "empview" : "home";
+      S.view = ["employee", "viewer"].includes(S.profile.role) ? "empview" : "home";
       S.empViewId = user.id;
       render();
       return;
@@ -168,7 +168,7 @@ export async function loadAll(user) {
   restoreAvailDraft();
 
   // Role-based default view
-  if (S.profile.role === "employee") {
+  if (["employee", "viewer"].includes(S.profile.role)) {
     S.view = "empview";
     S.empViewId = S.user.id; // default to self
   } else {
@@ -593,7 +593,7 @@ export async function loadSchedule() {
     return;
   }
   // Employee can only see published schedules (strict check)
-  const userIsEmployee = S.profile?.role === "employee";
+  const userIsEmployee = ["employee", "viewer"].includes(S.profile?.role);
   if (userIsEmployee && !sched.published) {
     S.schedule = {};
     S.currentPublishType = null;

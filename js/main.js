@@ -319,6 +319,13 @@ export function render() {
     }
     _lastViewKey = viewKey;
 
+    // Read-only users: no blocks / absences / swaps screens.
+    if (S.profile?.role === "viewer") {
+      if (["blocks", "vacations", "swaps", "swaps_nav", "manager_blocks"].includes(S.view))
+        S.view = "empview";
+      if (S.view === "empview" && ["avail", "vacation", "swaps_emp"].includes(S.empViewTab))
+        S.empViewTab = "shifts";
+    }
     if (S.view === "home") main.appendChild(viewHome());
     else if (S.view === "schedule" && !isManager()) {
       S.empViewTab = "schedule";
@@ -370,7 +377,7 @@ export function render() {
       class: "mobile-bottom-nav",
       style: "overflow-x:auto;-webkit-overflow-scrolling:touch",
     });
-    const isEmpOnly = S.profile?.role === "employee";
+    const isEmpOnly = ["employee", "viewer"].includes(S.profile?.role);
     const bottomTabs = isEmpOnly
       ? [
           { id: "empview", icon: "🏠", label: "בית" },
@@ -380,7 +387,13 @@ export function render() {
           { id: "vacations", icon: "🌴", label: "היעדרויות" },
           { id: "swaps_nav", icon: "🔄", label: "חילופים" },
           { id: "emp_settings", icon: "⚙️", label: "הגדרות" },
-        ]
+        ].filter(
+          (t) =>
+            !(
+              S.profile?.role === "viewer" &&
+              ["blocks", "vacations", "swaps", "swaps_nav"].includes(t.id)
+            )
+        )
       : [
           { id: "home", icon: "🏠", label: "בית" },
           { id: "schedule", icon: "📅", label: "סידור" },

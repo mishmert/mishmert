@@ -34,6 +34,15 @@ export function isManager() {
   if (S.testAsEmployee) return false;
   return S.profile?.role === "admin" || S.profile?.role === "manager";
 }
+// Read-only user ("צפייה בלבד"): sees published schedules, submits nothing,
+// is never scheduled. The DB rejects their writes too (block_viewer_writes).
+export function isViewer() {
+  return S.profile?.role === "viewer";
+}
+// Employee-mode UI (employee or viewer).
+export function isEmployeeRole() {
+  return S.profile?.role === "employee" || S.profile?.role === "viewer";
+}
 export function isAdmin() {
   return S.profile?.role === "admin";
 }
