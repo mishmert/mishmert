@@ -1,0 +1,128 @@
+{
+  "date": "2026-12-31",
+  "agent": "weekly-maintenance",
+  "prev_report": "security/maintenance-reports/2026-12-24/REPORT.md",
+  "action_items": [
+    {
+      "id": "MAINT-2026-11-26-001",
+      "title": "One admin still in MFA grace — now 35 days past expiry",
+      "ref": "MSH-202646-001 follow-up",
+      "detail": "Admin user id 510c36dd... joined 2026-06-14, grace_until=2026-11-26 (expired 35 days ago). Trigger blocks self-extension so the admin is effectively restricted until the main manager enrolls them in MFA and runs admin---reset---mfa. Carried over for the 6th consecutive week.",
+      "severity": "MED",
+      "owner": "mishmert",
+      "status": "carried_over_week6"
+    },
+    {
+      "id": "MAINT-2026-12-31-001",
+      "title": "New npm moderate advisories: @isaacs/nonrecursive-glob-match + minimatch",
+      "detail": "GHSA-69rp-mmxg-f33g (moderate) on @isaacs/nonrecursive-glob-match: DFA cache eviction bypass causing memory retention. GHSA-p9q2-3w37-w9wr (moderate) and GHSA-49wm-jrhm-7jr8 (low) added to minimatch, bumping its aggregate severity from low to moderate. Both transitive dev-only (via eslint/glob). fixAvailable=true but likely requires package.json overrides, not plain npm install. Total npm vulnerabilities now 3 (was 2).",
+      "severity": "LOW",
+      "owner": "mishmert",
+      "status": "new"
+    },
+    {
+      "id": "MAINT-2026-12-17-001",
+      "title": "Weekly deps PRs piling up (#3, #6, #8, #10, #12); new #14 supersedes them",
+      "detail": "PRs #3 (2026-11-26), #6 (2026-12-03), #8 (2026-12-10), #10 (2026-12-17), #12 (2026-12-24) all open as drafts. This week's PR #14 supersedes them. Only delta from #12 is @sentry/browser 11.29.0 → 11.30.0; all other packages identical. Suggest merging #14 and closing the 5 older ones.",
+      "severity": "LOW",
+      "owner": "mishmert",
+      "status": "carried_over_week3"
+    },
+    {
+      "id": "MAINT-2026-12-03-001",
+      "title": "cross-spawn 7.0.6 critical + 2 high — dev-only transitive",
+      "detail": "GHSA-ghv9-86vm-4v8m + GHSA-m6qr-m48x-3xhh + GHSA-w3gc-668g-rf8f. Command injection on Windows when spawning batch files. Transitive via eslint. Production runs on Linux so no runtime risk. Fix: add package.json overrides { \"cross-spawn\": \"^7.1.1\" }. Not auto-applied because it requires a manual overrides block edit, not an npm install.",
+      "severity": "LOW",
+      "owner": "mishmert",
+      "status": "carried_over_week5"
+    },
+    {
+      "id": "MAINT-2026-11-26-003",
+      "title": "Vite major update available (7.3.8 -> 8.4.6)",
+      "detail": "Not included in auto-PR. Review breaking changes. Unchanged from last week.",
+      "severity": "LOW",
+      "owner": "mishmert",
+      "status": "carried_over_week6"
+    },
+    {
+      "id": "MAINT-2026-12-17-002",
+      "title": "cron.job_run_details growing +2 MB/week (now 13 MB, 75k rows since 2026-07-19)",
+      "detail": "Steady growth of ~7-8 MB/month. 74,969 rows accumulated. Consider enabling pg_cron retention (set cron.log_min_messages or add a scheduled DELETE for rows older than 30 days). Not urgent — table is tiny in absolute terms.",
+      "severity": "INFO",
+      "owner": "mishmert",
+      "status": "monitoring_week3"
+    }
+  ],
+  "new_this_week": [
+    {
+      "id": "MAINT-2026-12-31-001",
+      "note": "npm audit added @isaacs/nonrecursive-glob-match moderate + 2 new minimatch advisories"
+    }
+  ],
+  "resolved_this_week": [
+    {
+      "id": "MAINT-2026-11-26-002",
+      "note": "prevent_self_mfa_grace_extension no longer in SD advisor — the REVOKE EXECUTE from MSH-202648-NEW-02 now reflected in linter output (after 6 weeks of carry-over)"
+    }
+  ],
+  "deploys_this_week": [
+    {"sha": "2c0c191", "msg": "feat: read-only viewer role", "at": "2026-12-28T14:44Z"},
+    {"sha": "e5c2882", "msg": "feat: end of employment date", "at": "2026-12-28T14:32Z"},
+    {"sha": "c83c666", "msg": "fix(db): auto-applied default blocks use the slots array shape", "at": "2026-12-28T11:05Z"},
+    {"sha": "845fe60", "msg": "fix(blocks): tolerate object-shaped slots in availability submissions", "at": "2026-12-28T08:49Z"},
+    {"sha": "73c70e9", "msg": "fix(schedule): drag end crashed when drag target was text node", "at": "2026-12-26T16:27Z"}
+  ],
+  "auto_pr": {
+    "branch": "chore/deps-weekly-2026-12-31",
+    "number": 14,
+    "url": "https://github.com/mishmert/mishmert/pull/14",
+    "status": "opened",
+    "supersedes": [3, 6, 8, 10, 12],
+    "updates": [
+      "@playwright/test 1.65.1 -> 1.66.1",
+      "@sentry/browser 11.17.0 -> 11.30.0",
+      "acorn 8.19.0 -> 8.19.2",
+      "eslint 10.15.0 -> 10.17.0",
+      "globals 17.14.0 -> 17.15.1",
+      "lint-staged 17.6.2 -> 17.7.1",
+      "prettier 3.10.1 -> 3.10.3",
+      "typescript 7.0.2 -> 7.1.2"
+    ],
+    "delta_from_prev_pr": "only @sentry/browser moved 11.29.0 -> 11.30.0"
+  },
+  "stats": {
+    "ci_runs_7d_total": 8,
+    "ci_runs_7d_success": 8,
+    "ci_runs_7d_failure": 0,
+    "ci_success_pct": 100.0,
+    "npm_vulnerabilities_critical": 1,
+    "npm_vulnerabilities_high": 0,
+    "npm_vulnerabilities_moderate": 2,
+    "npm_vulnerabilities_low": 0,
+    "npm_vulnerabilities_total": 3,
+    "npm_outdated_total": 9,
+    "npm_outdated_patch_safe": 8,
+    "supabase_security_advisors": 4,
+    "supabase_security_findings_total": 27,
+    "supabase_performance_advisors": 3,
+    "supabase_performance_findings_total": 31,
+    "stale_pending_vacations": 0,
+    "stale_pending_swaps": 0,
+    "stale_swap_requests": 0,
+    "mfa_grace_users_total": 1,
+    "mfa_grace_admins": 1,
+    "audit_events_7d": 6,
+    "cron_job_run_details_mb": 13.4,
+    "cron_job_run_details_rows": 74969,
+    "cron_job_run_details_growth_mb_per_week": 2.0,
+    "open_prs_total": 8,
+    "open_deps_prs": 6,
+    "last_deploy_sha": "2c0c191",
+    "last_deploy_at": "2026-12-28T14:44:18Z",
+    "head_main_sha": "2c0c191"
+  },
+  "baseline": {
+    "csp_meta": "base-uri 'self'; form-action 'self'; object-src 'none';",
+    "csp_cloudflare_live": "verified_via_security/live-headers/2026-12-26.txt (no drift)"
+  }
+}
